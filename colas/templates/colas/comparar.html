@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Comparar escenarios</title>
+</head>
+<body>
+    <h1>Comparación de escenarios</h1>
+    <p><a href="{% url 'simular' %}">Simular</a> |
+       <a href="{% url 'comparar' %}">Comparar escenarios</a></p>
+
+    <table border="1" cellpadding="4">
+        <tr>
+            <th>Escenario</th><th>Espera promedio</th><th>Espera máxima</th>
+            <th>Atendidos</th><th>Rojo</th><th>Amarillo</th><th>Verde</th>
+        </tr>
+        {% for clave, r in comparacion.items %}
+        <tr>
+            <td>{{ r.nombre }}</td>
+            <td>{{ r.espera_promedio }}</td>
+            <td>{{ r.espera_maxima }}</td>
+            <td>{{ r.atendidos }}</td>
+            <td>{{ r.espera_consulta_por_prioridad.rojo }}</td>
+            <td>{{ r.espera_consulta_por_prioridad.amarillo }}</td>
+            <td>{{ r.espera_consulta_por_prioridad.verde }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
