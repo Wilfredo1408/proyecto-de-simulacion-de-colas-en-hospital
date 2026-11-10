@@ -18,3 +18,9 @@ Tecnologías: Python, Django, SimPy.
 Los valores de la simulación están en `colas/parametros.py`.
 Se asume un hospital genérico de segundo nivel. Todos los datos son
 supuestos iniciales y pueden reemplazarse por datos reales sin cambiar el código.
+
+## Sistema experto (IA)
+`colas/sistema_experto.py` clasifica pacientes con 16 reglas (encadenamiento
+hacia adelante). Uso: `clasificar(["dolor_pecho"], edad=40)` devuelve
+`prioridad`, `especialidad`, `explicacion` y `reglas`.
+Los síntomas válidos están en `SINTOMAS_CONOCIDOS`.
