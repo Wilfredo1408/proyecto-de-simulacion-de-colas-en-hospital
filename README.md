@@ -13,3 +13,8 @@ Tecnologías: Python, Django, SimPy.
 - colas/sistema_experto.py: reglas de triaje (IA)
 - colas/simulacion.py: modelo SimPy
 - colas/escenarios.py: escenarios a comparar
+
+## Parámetros y supuestos
+Los valores de la simulación están en `colas/parametros.py`.
+Se asume un hospital genérico de segundo nivel. Todos los datos son
+supuestos iniciales y pueden reemplazarse por datos reales sin cambiar el código.
