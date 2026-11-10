@@ -9,7 +9,7 @@ Todos los tiempos están en minutos.
 
 PARAMETROS = {
     # --- Llegadas ---
-    # Supuesto: 12 pacientes por hora (uno cada 5 min en promedio).
+    # Supuesto: 7 pacientes por hora (uno cada 8.5 min en promedio).
     # Las llegadas siguen un proceso de Poisson (tiempos entre llegadas
     # con distribución exponencial), el modelo estándar en teoría de colas.
     "tasa_llegada": 7,  # pacientes por hora
@@ -20,7 +20,7 @@ PARAMETROS = {
     "tiempo_consulta": 15,   # consulta médica
 
     # --- Recursos disponibles ---
-    "num_ventanillas": 1,    # sirve para registro y admisión
+    "num_ventanillas": 2,    # sirve para registro y admisión
     "num_medicos": 2,
 
     # --- Simulación ---
