@@ -24,3 +24,9 @@ supuestos iniciales y pueden reemplazarse por datos reales sin cambiar el códig
 hacia adelante). Uso: `clasificar(["dolor_pecho"], edad=40)` devuelve
 `prioridad`, `especialidad`, `explicacion` y `reglas`.
 Los síntomas válidos están en `SINTOMAS_CONOCIDOS`.
+
+## Simulación
+`colas/simulacion.py` modela llegadas, registro, admisión y consulta con SimPy.
+Uso: `ejecutar_simulacion({"num_medicos": 3, "usar_triaje": True})`.
+Devuelve `espera_promedio`, `espera_maxima`, `atendidos`, `esperas_por_etapa`
+y `espera_consulta_por_prioridad`. Lo que no se indique se toma de `parametros.py`.
