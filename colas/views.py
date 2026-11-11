@@ -59,7 +59,8 @@ def triaje(request):
         sintomas = request.POST.getlist("sintomas")
         edad_txt = request.POST.get("edad", "").strip()
         edad = int(edad_txt) if edad_txt.isdigit() else None
-        resultado = clasificar(sintomas, edad)
+        preferente = request.POST.get("preferente") == "on"
+        resultado = clasificar(sintomas, edad, preferente)
     return render(request, "colas/triaje.html", {
         "sintomas": SINTOMAS_ETIQUETAS.items(), "resultado": resultado,
     })

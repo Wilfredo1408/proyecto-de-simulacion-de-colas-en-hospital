@@ -2,14 +2,15 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>{% block titulo %}Simulación de colas{% endblock %}</title>
+    <title>{% block titulo %}Simulación de colas hospitalarias{% endblock %}</title>
 </head>
 <body>
     <h1>Simulación de atención hospitalaria</h1>
+    <p>Hospital genérico de segundo nivel, pacientes asegurados.</p>
     <nav>
-        <a href="{% url 'simular' %}">Simular</a> |
+        <a href="{% url 'simular' %}">Simular un día</a> |
         <a href="{% url 'comparar' %}">Comparar escenarios</a> |
-        <a href="{% url 'triaje' %}">Probar triaje</a> |
+        <a href="{% url 'triaje' %}">Clasificar un paciente (triaje)</a> |
         <a href="{% url 'historial' %}">Historial</a>
     </nav>
     <hr>

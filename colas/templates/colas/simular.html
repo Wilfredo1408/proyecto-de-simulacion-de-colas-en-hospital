@@ -1,19 +1,25 @@
 {% extends "colas/base.html" %}
+{% load formato %}
+{% block titulo %}Simular un día de atención{% endblock %}
 {% block contenido %}
-<h2>Simulación</h2>
+<h2>Simular un día de atención</h2>
+<p>Reproduce una jornada de 8 horas del hospital con los valores que elijas y
+   muestra cuánto esperan los pacientes.</p>
+
 <form method="post">
     {% csrf_token %}
-    <p>Pacientes por hora:
-        <input type="number" step="any" name="tasa_llegada" value="{{ valores.tasa_llegada }}"></p>
-    <p>Médicos:
-        <input type="number" name="num_medicos" value="{{ valores.num_medicos }}"></p>
-    <p>Ventanillas:
-        <input type="number" name="num_ventanillas" value="{{ valores.num_ventanillas }}"></p>
-    <p>Réplicas (1 a 50):
-        <input type="number" name="replicas" value="{{ valores.replicas }}"></p>
+    <p><label>Pacientes que llegan por hora<br>
+        <input type="number" step="any" name="tasa_llegada" value="{{ valores.tasa_llegada }}"></label></p>
+    <p><label>Número de médicos<br>
+        <input type="number" name="num_medicos" value="{{ valores.num_medicos }}"></label></p>
+    <p><label>Número de ventanillas (registro y admisión)<br>
+        <input type="number" name="num_ventanillas" value="{{ valores.num_ventanillas }}"></label></p>
+    <p><label>Repeticiones de la simulación (1 a 50)<br>
+        <input type="number" name="replicas" value="{{ valores.replicas }}"></label><br>
+        <small>Más repeticiones dan un resultado más estable.</small></p>
     <p><label>
         <input type="checkbox" name="usar_triaje" {% if valores.usar_triaje %}checked{% endif %}>
-        Usar triaje (sistema experto)</label></p>
+        Atender primero los casos más urgentes (triaje con sistema experto)</label></p>
     <button type="submit">Simular</button>
 </form>
 
@@ -21,35 +27,47 @@
 
 {% if resultado %}
 <h2>Resultados</h2>
+<p>Se atendieron <strong>{{ resultado.atendidos }} pacientes</strong>
+   {% if resultado.replicas > 1 %}(promedio de {{ resultado.replicas }} repeticiones){% endif %}.
+   Cada uno esperó en promedio <strong>{{ resultado.espera_promedio|con_horas }}</strong>
+   entre registro, admisión y consulta.</p>
+{% if resultado.utilizacion_medicos >= 85 %}
+<p>Los médicos estuvieron muy ocupados: cualquier aumento de pacientes forma filas largas.</p>
+{% endif %}
+
 <ul>
-    <li>Pacientes atendidos: {{ resultado.atendidos }}</li>
-    <li>Espera promedio: {{ resultado.espera_promedio }} min
-        {% if resultado.intervalo_confianza %}
-        (IC 95 %: {{ resultado.intervalo_confianza.espera_promedio.0 }}
-        a {{ resultado.intervalo_confianza.espera_promedio.1 }}){% endif %}</li>
-    <li>Espera máxima: {{ resultado.espera_maxima }} min</li>
-    <li>Percentil 90 de la espera: {{ resultado.percentil_90 }} min</li>
-    <li>Utilización de médicos: {{ resultado.utilizacion_medicos }} %</li>
-    <li>Utilización de ventanillas: {{ resultado.utilizacion_ventanillas }} %</li>
-    <li>Cola máxima en consulta: {{ resultado.cola_maxima_consulta }} pacientes</li>
+    <li>Espera promedio: {{ resultado.espera_promedio|con_horas }}
+        {% if resultado.intervalo_confianza %}<br>
+        <small>Rango probable (95 % de confianza):
+        {{ resultado.intervalo_confianza.espera_promedio.0|con_horas }} a
+        {{ resultado.intervalo_confianza.espera_promedio.1|con_horas }}</small>{% endif %}</li>
+    <li>El 90 % de los pacientes esperó menos de: {{ resultado.percentil_90|con_horas }}</li>
+    <li>Espera más larga: {{ resultado.espera_maxima|con_horas }}</li>
+    <li>Ocupación de los médicos: {{ resultado.utilizacion_medicos }} %</li>
+    <li>Ocupación de las ventanillas: {{ resultado.utilizacion_ventanillas }} %</li>
+    <li>Mayor cantidad de pacientes esperando a un médico a la vez: {{ resultado.cola_maxima_consulta }}</li>
 </ul>
-<h3>Espera promedio por etapa (min)</h3>
+
+<h3>Espera promedio en cada etapa</h3>
 <table border="1" cellpadding="4">
-    <tr><th>Registro</th><th>Admisión</th><th>Consulta</th></tr>
+    <tr><th>Registro</th><th>Admisión</th><th>Consulta médica</th></tr>
     <tr>
-        <td>{{ resultado.esperas_por_etapa.registro }}</td>
-        <td>{{ resultado.esperas_por_etapa.admision }}</td>
-        <td>{{ resultado.esperas_por_etapa.consulta }}</td>
+        <td>{{ resultado.esperas_por_etapa.registro|con_horas }}</td>
+        <td>{{ resultado.esperas_por_etapa.admision|con_horas }}</td>
+        <td>{{ resultado.esperas_por_etapa.consulta|con_horas }}</td>
     </tr>
 </table>
-<h3>Espera en consulta por prioridad (min)</h3>
+
+<h3>Espera para ver al médico, según urgencia</h3>
 <table border="1" cellpadding="4">
-    <tr><th>Rojo</th><th>Amarillo</th><th>Verde</th></tr>
+    <tr><th>Rojo (emergencia)</th><th>Amarillo (urgencia)</th><th>Verde (consulta externa)</th></tr>
     <tr>
-        <td>{{ resultado.espera_consulta_por_prioridad.rojo }}</td>
-        <td>{{ resultado.espera_consulta_por_prioridad.amarillo }}</td>
-        <td>{{ resultado.espera_consulta_por_prioridad.verde }}</td>
+        <td>{{ resultado.espera_consulta_por_prioridad.rojo|con_horas }}</td>
+        <td>{{ resultado.espera_consulta_por_prioridad.amarillo|con_horas }}</td>
+        <td>{{ resultado.espera_consulta_por_prioridad.verde|con_horas }}</td>
     </tr>
 </table>
 {% endif %}
+
+{% include "colas/glosario.html" %}
 {% endblock %}

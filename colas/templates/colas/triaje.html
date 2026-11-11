@@ -1,10 +1,15 @@
 {% extends "colas/base.html" %}
-{% block titulo %}Probar triaje{% endblock %}
+{% block titulo %}Clasificar un paciente{% endblock %}
 {% block contenido %}
-<h2>Sistema experto de triaje</h2>
+<h2>Clasificar un paciente (triaje)</h2>
+<p>Marca los síntomas del paciente. El sistema experto indica con qué urgencia debe ser
+   atendido y a qué especialidad va, y explica el motivo.</p>
+
 <form method="post">
     {% csrf_token %}
-    <p>Edad: <input type="number" name="edad" min="0" max="120"></p>
+    <p><label>Edad<br><input type="number" name="edad" min="0" max="120"></label></p>
+    <p><label><input type="checkbox" name="preferente">
+        Atención preferente (embarazo o discapacidad)</label></p>
     <p>Síntomas:</p>
     {% for clave, etiqueta in sintomas %}
     <label><input type="checkbox" name="sintomas" value="{{ clave }}"> {{ etiqueta }}</label><br>
@@ -13,12 +18,17 @@
 </form>
 
 {% if resultado %}
-<h3>Decisión</h3>
+<h3>Decisión del sistema</h3>
 <ul>
-    <li>Prioridad: {{ resultado.prioridad }}</li>
+    <li>Urgencia:
+        {% if resultado.prioridad == "rojo" %}Roja (emergencia)
+        {% elif resultado.prioridad == "amarillo" %}Amarilla (urgencia)
+        {% else %}Verde (consulta externa){% endif %}</li>
     <li>Especialidad: {{ resultado.especialidad }}</li>
-    <li>Explicación: {{ resultado.explicacion }}</li>
-    <li>Reglas activadas: {{ resultado.reglas|join:", " }}</li>
+    <li>Motivo: {{ resultado.explicacion }}</li>
+    <li>Reglas aplicadas: {{ resultado.reglas|join:", "|default:"ninguna" }}</li>
 </ul>
 {% endif %}
+
+{% include "colas/glosario.html" %}
 {% endblock %}

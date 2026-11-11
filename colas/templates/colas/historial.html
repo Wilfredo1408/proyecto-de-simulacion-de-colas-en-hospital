@@ -1,13 +1,15 @@
 {% extends "colas/base.html" %}
+{% load formato %}
 {% block titulo %}Historial{% endblock %}
 {% block contenido %}
 <h2>Historial de simulaciones</h2>
+<p>Las últimas 50 simulaciones ejecutadas, con los valores que se usaron en cada una.</p>
 {% if simulaciones %}
 <table border="1" cellpadding="4">
     <tr>
-        <th>Fecha</th><th>Pac/h</th><th>Médicos</th><th>Ventanillas</th><th>Triaje</th>
-        <th>Réplicas</th><th>Atendidos</th><th>Espera promedio</th><th>Espera máxima</th>
-        <th>Utilización médicos (%)</th>
+        <th>Fecha</th><th>Pacientes por hora</th><th>Médicos</th><th>Ventanillas</th>
+        <th>Triaje</th><th>Repeticiones</th><th>Pacientes atendidos</th>
+        <th>Espera promedio</th><th>Espera más larga</th><th>Ocupación de médicos</th>
     </tr>
     {% for s in simulaciones %}
     <tr>
@@ -18,13 +20,15 @@
         <td>{% if s.usar_triaje %}Sí{% else %}No{% endif %}</td>
         <td>{{ s.replicas }}</td>
         <td>{{ s.atendidos }}</td>
-        <td>{{ s.espera_promedio }}</td>
-        <td>{{ s.espera_maxima }}</td>
-        <td>{{ s.utilizacion_medicos }}</td>
+        <td>{{ s.espera_promedio|con_horas }}</td>
+        <td>{{ s.espera_maxima|con_horas }}</td>
+        <td>{{ s.utilizacion_medicos }} %</td>
     </tr>
     {% endfor %}
 </table>
 {% else %}
 <p>Todavía no hay simulaciones guardadas.</p>
 {% endif %}
+
+{% include "colas/glosario.html" %}
 {% endblock %}

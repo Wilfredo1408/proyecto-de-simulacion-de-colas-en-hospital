@@ -1,26 +1,40 @@
 {% extends "colas/base.html" %}
+{% load formato %}
 {% block titulo %}Comparar escenarios{% endblock %}
 {% block contenido %}
-<h2>Comparación de escenarios (promedio de 10 réplicas)</h2>
+<h2>Comparación de escenarios</h2>
+<p>Cada fila es una situación distinta del hospital. Los valores son el promedio de 10 repeticiones.
+   La última columna compara con el escenario base.</p>
+
 <table border="1" cellpadding="4">
     <tr>
-        <th>Escenario</th><th>Espera promedio</th><th>Percentil 90</th><th>Espera máxima</th>
-        <th>Atendidos</th><th>Utilización médicos (%)</th>
-        <th>Rojo</th><th>Amarillo</th><th>Verde</th><th>Mejora vs base (%)</th>
+        <th>Escenario</th>
+        <th>Espera promedio</th>
+        <th>El 90 % esperó menos de</th>
+        <th>Espera más larga</th>
+        <th>Pacientes atendidos</th>
+        <th>Ocupación de médicos</th>
+        <th>Espera en consulta: rojo</th>
+        <th>Espera en consulta: amarillo</th>
+        <th>Espera en consulta: verde</th>
+        <th>Cambio vs. escenario base</th>
     </tr>
     {% for clave, r in comparacion.items %}
     <tr>
         <td>{{ r.nombre }}</td>
-        <td>{{ r.espera_promedio }}</td>
-        <td>{{ r.percentil_90 }}</td>
-        <td>{{ r.espera_maxima }}</td>
+        <td>{{ r.espera_promedio|con_horas }}</td>
+        <td>{{ r.percentil_90|con_horas }}</td>
+        <td>{{ r.espera_maxima|con_horas }}</td>
         <td>{{ r.atendidos }}</td>
-        <td>{{ r.utilizacion_medicos }}</td>
-        <td>{{ r.espera_consulta_por_prioridad.rojo }}</td>
-        <td>{{ r.espera_consulta_por_prioridad.amarillo }}</td>
-        <td>{{ r.espera_consulta_por_prioridad.verde }}</td>
-        <td>{% if r.mejora_vs_base_pct is not None %}{{ r.mejora_vs_base_pct }}{% else %}-{% endif %}</td>
+        <td>{{ r.utilizacion_medicos }} %</td>
+        <td>{{ r.espera_consulta_por_prioridad.rojo|con_horas }}</td>
+        <td>{{ r.espera_consulta_por_prioridad.amarillo|con_horas }}</td>
+        <td>{{ r.espera_consulta_por_prioridad.verde|con_horas }}</td>
+        <td>{% if clave == "base" %}Referencia{% else %}{{ r.mejora_vs_base_pct|cambio_vs_base }}{% endif %}</td>
     </tr>
     {% endfor %}
 </table>
+<p><small>Los escenarios de demanda alta no se comparan con el base, porque llegan más pacientes.</small></p>
+
+{% include "colas/glosario.html" %}
 {% endblock %}

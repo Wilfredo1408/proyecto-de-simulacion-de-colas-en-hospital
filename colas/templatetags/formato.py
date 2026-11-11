@@ -1,0 +1,35 @@
+from django import template
+
+register = template.Library()
+
+
+def _num(valor):
+    return f"{valor:.1f}".replace(".", ",")
+
+
+@register.filter
+def con_horas(valor):
+    """45.8 -> '45,8 min'; 123.3 -> '123,3 min (2 h 3 min)'."""
+    try:
+        valor = float(valor)
+    except (TypeError, ValueError):
+        return "-"
+    if valor < 60:
+        return f"{_num(valor)} min"
+    horas, minutos = divmod(round(valor), 60)
+    detalle = f"{horas} h" + (f" {minutos} min" if minutos else "")
+    return f"{_num(valor)} min ({detalle})"
+
+
+@register.filter
+def cambio_vs_base(valor):
+    """78.3 -> '78,3 % menos espera'; -12 -> '12,0 % más espera'."""
+    try:
+        valor = float(valor)
+    except (TypeError, ValueError):
+        return "-"
+    if valor > 0:
+        return f"{_num(valor)} % menos espera"
+    if valor < 0:
+        return f"{_num(abs(valor))} % más espera"
+    return "sin cambio"
