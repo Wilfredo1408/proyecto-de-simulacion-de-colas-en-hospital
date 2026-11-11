@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block titulo %}Simulación de colas{% endblock %}</title>
+</head>
+<body>
+    <h1>Simulación de atención hospitalaria</h1>
+    <nav>
+        <a href="{% url 'simular' %}">Simular</a> |
+        <a href="{% url 'comparar' %}">Comparar escenarios</a> |
+        <a href="{% url 'triaje' %}">Probar triaje</a> |
+        <a href="{% url 'historial' %}">Historial</a>
+    </nav>
+    <hr>
+    {% block contenido %}{% endblock %}
+</body>
+</html>

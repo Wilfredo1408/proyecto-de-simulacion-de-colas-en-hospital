@@ -5,4 +5,6 @@ from . import views
 urlpatterns = [
     path("", views.simular, name="simular"),
     path("comparar/", views.comparar, name="comparar"),
+    path("triaje/", views.triaje, name="triaje"),
+    path("historial/", views.historial, name="historial"),
 ]

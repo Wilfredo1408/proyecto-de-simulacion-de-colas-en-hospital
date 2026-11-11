@@ -1,0 +1,30 @@
+{% extends "colas/base.html" %}
+{% block titulo %}Historial{% endblock %}
+{% block contenido %}
+<h2>Historial de simulaciones</h2>
+{% if simulaciones %}
+<table border="1" cellpadding="4">
+    <tr>
+        <th>Fecha</th><th>Pac/h</th><th>Médicos</th><th>Ventanillas</th><th>Triaje</th>
+        <th>Réplicas</th><th>Atendidos</th><th>Espera promedio</th><th>Espera máxima</th>
+        <th>Utilización médicos (%)</th>
+    </tr>
+    {% for s in simulaciones %}
+    <tr>
+        <td>{{ s.creada|date:"d/m/Y H:i" }}</td>
+        <td>{{ s.tasa_llegada }}</td>
+        <td>{{ s.num_medicos }}</td>
+        <td>{{ s.num_ventanillas }}</td>
+        <td>{% if s.usar_triaje %}Sí{% else %}No{% endif %}</td>
+        <td>{{ s.replicas }}</td>
+        <td>{{ s.atendidos }}</td>
+        <td>{{ s.espera_promedio }}</td>
+        <td>{{ s.espera_maxima }}</td>
+        <td>{{ s.utilizacion_medicos }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% else %}
+<p>Todavía no hay simulaciones guardadas.</p>
+{% endif %}
+{% endblock %}

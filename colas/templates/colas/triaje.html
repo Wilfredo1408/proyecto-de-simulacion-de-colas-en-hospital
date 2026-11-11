@@ -1,0 +1,24 @@
+{% extends "colas/base.html" %}
+{% block titulo %}Probar triaje{% endblock %}
+{% block contenido %}
+<h2>Sistema experto de triaje</h2>
+<form method="post">
+    {% csrf_token %}
+    <p>Edad: <input type="number" name="edad" min="0" max="120"></p>
+    <p>Síntomas:</p>
+    {% for clave, etiqueta in sintomas %}
+    <label><input type="checkbox" name="sintomas" value="{{ clave }}"> {{ etiqueta }}</label><br>
+    {% endfor %}
+    <p><button type="submit">Clasificar</button></p>
+</form>
+
+{% if resultado %}
+<h3>Decisión</h3>
+<ul>
+    <li>Prioridad: {{ resultado.prioridad }}</li>
+    <li>Especialidad: {{ resultado.especialidad }}</li>
+    <li>Explicación: {{ resultado.explicacion }}</li>
+    <li>Reglas activadas: {{ resultado.reglas|join:", " }}</li>
+</ul>
+{% endif %}
+{% endblock %}
