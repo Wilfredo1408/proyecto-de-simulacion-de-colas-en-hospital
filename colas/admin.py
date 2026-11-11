@@ -12,5 +12,7 @@ class SimulacionAdmin(admin.ModelAdmin):
 
 @admin.register(Paciente)
 class PacienteAdmin(admin.ModelAdmin):
-    list_display = ("nombre", "edad", "prioridad", "especialidad", "estado", "llegada")
-    list_filter = ("prioridad", "estado")
+    list_display = ("turno", "nombre", "cedula", "edad", "prioridad", "especialidad",
+                    "preferente", "estado", "consultorio", "llegada")
+    list_filter = ("prioridad", "estado", "preferente")
+    search_fields = ("nombre", "cedula", "turno")

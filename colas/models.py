@@ -31,6 +31,7 @@ class Paciente(models.Model):
 
     class Estado(models.TextChoices):
         EN_ESPERA = "espera", "En espera"
+        EN_ATENCION = "atencion", "En atención"
         ATENDIDO = "atendido", "Atendido"
 
     class Prioridad(models.TextChoices):
@@ -38,18 +39,23 @@ class Paciente(models.Model):
         AMARILLO = "amarillo", "Amarillo (urgencia)"
         VERDE = "verde", "Verde (consulta externa)"
 
+    turno = models.CharField(max_length=10, blank=True, default="")  # T-001, T-002...
+    cedula = models.CharField(max_length=20, blank=True, default="")
     nombre = models.CharField(max_length=120)
     edad = models.PositiveSmallIntegerField(null=True, blank=True)
     sintomas = models.JSONField(default=list)
+    preferente = models.BooleanField(default=False)  # embarazo o discapacidad
     prioridad = models.CharField(max_length=10, choices=Prioridad.choices)
     especialidad = models.CharField(max_length=60)
     explicacion = models.TextField(blank=True)
     estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.EN_ESPERA)
+    consultorio = models.PositiveSmallIntegerField(null=True, blank=True)
     llegada = models.DateTimeField(auto_now_add=True)
-    atencion = models.DateTimeField(null=True, blank=True)
+    atencion = models.DateTimeField(null=True, blank=True)      # cuando lo llaman
+    fin_atencion = models.DateTimeField(null=True, blank=True)  # cuando termina
 
     class Meta:
         ordering = ["llegada"]
 
     def __str__(self):
-        return f"{self.nombre} ({self.prioridad})"
+        return f"{self.turno} {self.nombre} ({self.prioridad})"

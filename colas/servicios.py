@@ -25,13 +25,21 @@ def guardar_simulacion(config: dict, resultado: dict, escenario: str = "") -> Si
     )
 
 
-def registrar_paciente(nombre: str, edad: int | None, sintomas: list) -> Paciente:
-    """Clasifica al paciente con el sistema experto y lo agrega a la cola."""
-    triaje = clasificar(sintomas, edad)
+def registrar_paciente(nombre: str, edad: int | None, sintomas: list,
+                       cedula: str = "", preferente: bool = False) -> Paciente:
+    """Clasifica al paciente con el sistema experto, le asigna turno y lo agrega a la cola.
+
+    El turno es consecutivo por día (T-001, T-002...).
+    """
+    triaje = clasificar(sintomas, edad, preferente)
+    numero = Paciente.objects.filter(llegada__date=timezone.localdate()).count() + 1
     return Paciente.objects.create(
+        turno=f"T-{numero:03d}",
         nombre=nombre,
+        cedula=cedula,
         edad=edad,
         sintomas=sintomas,
+        preferente=preferente,
         prioridad=triaje["prioridad"],
         especialidad=triaje["especialidad"],
         explicacion=triaje["explicacion"],
@@ -46,17 +54,59 @@ _ORDEN = Case(
 )
 
 
-def cola_de_espera():
-    """Pacientes en espera: primero los rojos, y dentro de cada color por llegada."""
-    return (Paciente.objects.filter(estado=Paciente.Estado.EN_ESPERA)
-            .annotate(orden=_ORDEN).order_by("orden", "llegada"))
+def cola_de_espera(especialidad: str | None = None):
+    """Pacientes en espera: primero los rojos; en cada color, primero los
+    preferentes y luego por orden de llegada. Se puede filtrar por especialidad."""
+    cola = Paciente.objects.filter(estado=Paciente.Estado.EN_ESPERA)
+    if especialidad:
+        cola = cola.filter(especialidad=especialidad)
+    return cola.annotate(orden=_ORDEN).order_by("orden", "-preferente", "llegada")
 
 
-def atender_siguiente() -> Paciente | None:
-    """Marca como atendido al primero de la cola. Devuelve None si no hay nadie."""
-    paciente = cola_de_espera().first()
+def pacientes_en_atencion():
+    """Pacientes que ya fueron llamados y todavía no terminan su consulta."""
+    return Paciente.objects.filter(
+        estado=Paciente.Estado.EN_ATENCION).order_by("consultorio", "atencion")
+
+
+def atender_siguiente(consultorio: int = 1, especialidad: str | None = None) -> Paciente | None:
+    """Llama al primero de la cola y lo asigna a un consultorio.
+    Devuelve None si no hay nadie esperando."""
+    paciente = cola_de_espera(especialidad).first()
     if paciente:
-        paciente.estado = Paciente.Estado.ATENDIDO
+        paciente.estado = Paciente.Estado.EN_ATENCION
+        paciente.consultorio = consultorio
         paciente.atencion = timezone.now()
         paciente.save()
     return paciente
+
+
+def finalizar_atencion(paciente_id: int) -> Paciente | None:
+    """Marca como atendido a un paciente que estaba en consulta.
+    Devuelve None si el paciente no existe o no estaba en atención."""
+    try:
+        paciente = Paciente.objects.get(pk=paciente_id, estado=Paciente.Estado.EN_ATENCION)
+    except Paciente.DoesNotExist:
+        return None
+    paciente.estado = Paciente.Estado.ATENDIDO
+    paciente.fin_atencion = timezone.now()
+    paciente.save()
+    return paciente
+
+
+def tiempo_promedio_espera() -> float:
+    """Espera promedio real, en minutos, de los pacientes que ya fueron llamados."""
+    esperas = [(p.atencion - p.llegada).total_seconds() / 60
+               for p in Paciente.objects.exclude(atencion__isnull=True)]
+    return round(sum(esperas) / len(esperas), 1) if esperas else 0.0
+
+
+def resumen_cola() -> dict:
+    """Contadores para el panel: en espera, en atención, atendidos y espera promedio."""
+    contar = lambda estado: Paciente.objects.filter(estado=estado).count()
+    return {
+        "en_espera": contar(Paciente.Estado.EN_ESPERA),
+        "en_atencion": contar(Paciente.Estado.EN_ATENCION),
+        "atendidos": contar(Paciente.Estado.ATENDIDO),
+        "espera_promedio_min": tiempo_promedio_espera(),
+    }
