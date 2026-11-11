@@ -1,9 +1,11 @@
 from django.test import TestCase
 
 from .escenarios import ESCENARIOS, comparar_escenarios
+from .models import Paciente, Simulacion
+from .servicios import (atender_siguiente, cola_de_espera, guardar_simulacion,
+                        registrar_paciente)
 from .simulacion import ejecutar_simulacion
 from .sistema_experto import clasificar
-
 
 class SistemaExpertoTests(TestCase):
     def test_emergencia_respiratoria(self):
@@ -90,3 +92,67 @@ class VistasTests(TestCase):
 
     def test_pagina_comparar_carga(self):
         self.assertEqual(self.client.get("/comparar/").status_code, 200)
+
+
+class SistemaExpertoAvanzadoTests(TestCase):
+    def test_adulto_mayor_sube_a_amarillo(self):
+        self.assertEqual(clasificar(["resfrio"], edad=70)["prioridad"], "amarillo")
+
+    def test_reporta_sintomas_desconocidos(self):
+        r = clasificar(["dolor_raro", "resfrio"])
+        self.assertEqual(r["sintomas_desconocidos"], ["dolor_raro"])
+
+    def test_golpe_en_cabeza_con_vomitos_es_rojo(self):
+        self.assertEqual(clasificar(["trauma_craneal", "vomitos_persistentes"])["prioridad"], "rojo")
+
+
+class SimulacionAvanzadaTests(TestCase):
+    def test_replicas_entregan_intervalo_de_confianza(self):
+        r = ejecutar_simulacion({"replicas": 5})
+        bajo, alto = r["intervalo_confianza"]["espera_promedio"]
+        self.assertLessEqual(bajo, r["espera_promedio"])
+        self.assertGreaterEqual(alto, r["espera_promedio"])
+        self.assertEqual(r["replicas"], 5)
+
+    def test_utilizacion_es_un_porcentaje(self):
+        r = ejecutar_simulacion()
+        self.assertTrue(0 <= r["utilizacion_medicos"] <= 100)
+
+    def test_rechaza_valores_fuera_de_rango(self):
+        with self.assertRaises(ValueError):
+            ejecutar_simulacion({"num_medicos": 0})
+
+
+class ServiciosTests(TestCase):
+    def test_guardar_simulacion(self):
+        config = {"tasa_llegada": 7, "num_medicos": 2, "num_ventanillas": 2, "usar_triaje": True}
+        sim = guardar_simulacion(config, ejecutar_simulacion(config))
+        self.assertEqual(Simulacion.objects.count(), 1)
+        self.assertEqual(sim.atendidos, sim.resultado["atendidos"])
+
+    def test_cola_pone_primero_a_los_rojos(self):
+        registrar_paciente("Ana", 30, ["resfrio"])
+        registrar_paciente("Luis", 50, ["dolor_pecho"])
+        self.assertEqual(cola_de_espera().first().nombre, "Luis")
+
+    def test_atender_siguiente(self):
+        registrar_paciente("Ana", 30, ["resfrio"])
+        self.assertEqual(atender_siguiente().estado, Paciente.Estado.ATENDIDO)
+        self.assertIsNone(atender_siguiente())
+
+
+class VistasAvanzadasTests(TestCase):
+    def test_simular_guarda_en_el_historial(self):
+        self.client.post("/", {"tasa_llegada": "7", "num_medicos": "2",
+                               "num_ventanillas": "2", "usar_triaje": "on", "replicas": "1"})
+        self.assertEqual(Simulacion.objects.count(), 1)
+
+    def test_historial_carga(self):
+        self.assertEqual(self.client.get("/historial/").status_code, 200)
+
+    def test_pagina_triaje_carga(self):
+        self.assertEqual(self.client.get("/triaje/").status_code, 200)
+
+    def test_triaje_clasifica(self):
+        r = self.client.post("/triaje/", {"sintomas": ["dolor_pecho"], "edad": "40"})
+        self.assertContains(r, "rojo")
