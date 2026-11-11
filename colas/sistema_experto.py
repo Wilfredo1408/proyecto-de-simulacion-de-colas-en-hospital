@@ -5,9 +5,9 @@ Encadenamiento hacia adelante: se disparan todas las reglas cuyas
 condiciones se cumplen y se elige la de mayor prioridad.
 Si hay empate, gana la regla más específica (la que exige más síntomas).
 
-Ajustes por edad:
+Ajustes:
 - 12 años o menos y no es emergencia -> Pediatría.
-- 65 años o más con prioridad verde -> se eleva a amarillo.
+- 65 años o más, o atención preferente (embarazo/discapacidad), con prioridad verde -> se eleva a amarillo.
 
 Niveles: rojo = emergencia, amarillo = urgencia, verde = consulta externa.
 """
@@ -111,13 +111,14 @@ SINTOMAS_CONOCIDOS = sorted({s for regla in REGLAS for s in regla["si"]})
 SINTOMAS_ETIQUETAS = {s: _ETIQUETAS.get(s, s.replace("_", " ")) for s in SINTOMAS_CONOCIDOS}
 
 
-def clasificar(sintomas: list, edad: int | None = None) -> dict:
+def clasificar(sintomas: list, edad: int | None = None, preferente: bool = False) -> dict:
     """
-    Recibe una lista de síntomas (y opcionalmente la edad) y devuelve:
-      prioridad:            "rojo" | "amarillo" | "verde"
-      especialidad:         str
-      explicacion:          str
-      reglas:               ids de las reglas que se dispararon
+    Recibe síntomas, edad (opcional) y si tiene atención preferente
+    (embarazo o discapacidad). Devuelve:
+      prioridad:             "rojo" | "amarillo" | "verde"
+      especialidad:          str
+      explicacion:           str
+      reglas:                ids de las reglas que se dispararon
       sintomas_desconocidos: síntomas que el sistema no reconoce
     """
     presentes = {s.strip().lower() for s in sintomas}
@@ -128,12 +129,20 @@ def clasificar(sintomas: list, edad: int | None = None) -> dict:
 
     if not activadas:
         nino = edad is not None and edad <= EDAD_PEDIATRICA
+        prioridad = "verde"
+        notas = []
+        motivos = _motivos_de_ascenso(edad, preferente)
+        if motivos:
+            prioridad = "amarillo"
+            notas.append(f"Por {' y '.join(motivos)}, se eleva a prioridad amarillo.")
         explicacion = ("Ningún síntoma coincide con una regla de urgencia; "
-                       "se deriva a consulta general con prioridad verde.")
+                       f"se deriva a consulta general con prioridad {prioridad}.")
+        if notas:
+            explicacion += " " + " ".join(notas)
         if desconocidos:
             explicacion += f" Síntomas no reconocidos: {', '.join(desconocidos)}."
         return {
-            "prioridad": "verde",
+            "prioridad": prioridad,
             "especialidad": "Pediatría" if nino else "Medicina General",
             "explicacion": explicacion,
             "reglas": [],
@@ -147,9 +156,10 @@ def clasificar(sintomas: list, edad: int | None = None) -> dict:
     especialidad = mejor["especialidad"]
     notas = []
 
-    if edad is not None and edad >= EDAD_ADULTO_MAYOR and prioridad == "verde":
+    motivos = _motivos_de_ascenso(edad, preferente)
+    if prioridad == "verde" and motivos:
         prioridad = "amarillo"
-        notas.append(f"Por tener {edad} años (adulto mayor), se eleva a prioridad amarillo.")
+        notas.append(f"Por {' y '.join(motivos)}, se eleva a prioridad amarillo.")
 
     if edad is not None and edad <= EDAD_PEDIATRICA and prioridad != "rojo":
         especialidad = "Pediatría"
@@ -172,6 +182,16 @@ def clasificar(sintomas: list, edad: int | None = None) -> dict:
         "reglas": [r["id"] for r in activadas],
         "sintomas_desconocidos": desconocidos,
     }
+
+
+def _motivos_de_ascenso(edad, preferente):
+    """Motivos por los que un caso verde sube a amarillo."""
+    motivos = []
+    if edad is not None and edad >= EDAD_ADULTO_MAYOR:
+        motivos.append(f"tener {edad} años (adulto mayor)")
+    if preferente:
+        motivos.append("atención preferente (embarazo o discapacidad)")
+    return motivos
 
 
 if __name__ == "__main__":
