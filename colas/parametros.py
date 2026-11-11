@@ -8,31 +8,39 @@ Todos los tiempos están en minutos.
 """
 
 PARAMETROS = {
-    # --- Llegadas ---
-    # Supuesto: 7 pacientes por hora (uno cada 8.5 min en promedio).
-    # Las llegadas siguen un proceso de Poisson (tiempos entre llegadas
-    # con distribución exponencial), el modelo estándar en teoría de colas.
-    "tasa_llegada": 7,  # pacientes por hora
+    # --- Llegadas (proceso de Poisson: tiempos entre llegadas exponenciales) ---
+    "tasa_llegada": 7,            # pacientes por hora
+    "proporcion_pediatrica": 0.25,  # fracción de pacientes de 12 años o menos
 
-    # --- Tiempos promedio de servicio por etapa (distribución exponencial) ---
-    "tiempo_registro": 3,    # ventanilla de registro
-    "tiempo_admision": 5,    # admisión y verificación del seguro
-    "tiempo_consulta": 15,   # consulta médica
+    # --- Tiempo promedio de servicio por etapa (distribución exponencial) ---
+    "tiempo_registro": 3,
+    "tiempo_admision": 5,
+    "tiempo_consulta": 15,
 
-    # --- Recursos disponibles ---
-    "num_ventanillas": 2,    # sirve para registro y admisión
+    # --- Recursos ---
+    "num_ventanillas": 2,         # sirven para registro y admisión
     "num_medicos": 2,
 
     # --- Simulación ---
-    "duracion": 480,         # 8 horas de atención = 480 min
-    "semilla": 42,           # semilla aleatoria para repetir resultados
+    "duracion": 480,              # 8 horas de llegadas = 480 min
+    "semilla": 42,                # repite los mismos resultados
+    "replicas": 1,                # corridas independientes (semilla, semilla+1, ...)
+    "intervalo_muestreo": 10,     # cada cuántos minutos se mide el largo de la cola
     "usar_triaje": True,
 }
 
-# Distribución supuesta de la urgencia de los pacientes (suma 100 %).
-# Se usará cuando no se use el sistema experto para generar síntomas.
+# Distribución supuesta de la urgencia de los pacientes que llegan (suma 1).
 DISTRIBUCION_PRIORIDAD = {
     "rojo": 0.10,       # emergencia
     "amarillo": 0.30,   # urgencia
     "verde": 0.60,      # consulta externa
+}
+
+# Rangos válidos (mínimo, máximo) para validar la configuración.
+LIMITES = {
+    "tasa_llegada": (0.1, 60),
+    "num_medicos": (1, 20),
+    "num_ventanillas": (1, 10),
+    "duracion": (60, 1440),
+    "replicas": (1, 50),
 }
