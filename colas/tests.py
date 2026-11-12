@@ -2,10 +2,12 @@ from django.test import TestCase
 
 from .escenarios import ESCENARIOS, comparar_escenarios
 from .models import Paciente, Simulacion
-from .servicios import (atender_siguiente, cola_de_espera, guardar_simulacion,
-                        registrar_paciente)
+from .servicios import (atender_siguiente, cola_de_espera, finalizar_atencion,
+                        guardar_simulacion, registrar_paciente, resumen_cola,
+                        tiempo_promedio_espera)
 from .simulacion import ejecutar_simulacion
 from .sistema_experto import clasificar
+from .templatetags.formato import cambio_vs_base, con_horas
 
 class SistemaExpertoTests(TestCase):
     def test_emergencia_respiratoria(self):
@@ -135,9 +137,11 @@ class ServiciosTests(TestCase):
         registrar_paciente("Luis", 50, ["dolor_pecho"])
         self.assertEqual(cola_de_espera().first().nombre, "Luis")
 
-    def test_atender_siguiente(self):
+    def test_atender_siguiente_pasa_a_en_atencion(self):
         registrar_paciente("Ana", 30, ["resfrio"])
-        self.assertEqual(atender_siguiente().estado, Paciente.Estado.ATENDIDO)
+        p = atender_siguiente(consultorio=2)
+        self.assertEqual(p.estado, Paciente.Estado.EN_ATENCION)
+        self.assertEqual(p.consultorio, 2)
         self.assertIsNone(atender_siguiente())
 
 
@@ -156,3 +160,57 @@ class VistasAvanzadasTests(TestCase):
     def test_triaje_clasifica(self):
         r = self.client.post("/triaje/", {"sintomas": ["dolor_pecho"], "edad": "40"})
         self.assertContains(r, "rojo")
+
+class AtencionPreferenteTests(TestCase):
+    def test_preferente_sube_a_amarillo(self):
+        r = clasificar(["resfrio"], edad=30, preferente=True)
+        self.assertEqual(r["prioridad"], "amarillo")
+        self.assertIn("preferente", r["explicacion"])
+
+
+class GestionPacientesTests(TestCase):
+    def test_turnos_consecutivos(self):
+        a = registrar_paciente("Ana", 30, ["resfrio"])
+        b = registrar_paciente("Luis", 40, ["resfrio"])
+        self.assertEqual((a.turno, b.turno), ("T-001", "T-002"))
+
+    def test_guarda_cedula(self):
+        p = registrar_paciente("Ana", 30, ["resfrio"], cedula="8492041")
+        self.assertEqual(p.cedula, "8492041")
+
+    def test_paciente_preferente_queda_en_amarillo(self):
+        p = registrar_paciente("Ana", 30, ["resfrio"], preferente=True)
+        self.assertEqual(p.prioridad, "amarillo")
+        self.assertTrue(p.preferente)
+
+    def test_finalizar_atencion(self):
+        registrar_paciente("Ana", 30, ["resfrio"])
+        p = atender_siguiente(consultorio=1)
+        fin = finalizar_atencion(p.pk)
+        self.assertEqual(fin.estado, Paciente.Estado.ATENDIDO)
+        self.assertIsNotNone(fin.fin_atencion)
+
+    def test_no_finaliza_a_quien_no_esta_en_atencion(self):
+        p = registrar_paciente("Ana", 30, ["resfrio"])
+        self.assertIsNone(finalizar_atencion(p.pk))
+
+    def test_tiempo_promedio_sin_datos_es_cero(self):
+        self.assertEqual(tiempo_promedio_espera(), 0.0)
+
+    def test_resumen_de_la_cola(self):
+        registrar_paciente("Ana", 30, ["resfrio"])
+        registrar_paciente("Luis", 50, ["dolor_pecho"])
+        atender_siguiente()
+        r = resumen_cola()
+        self.assertEqual((r["en_espera"], r["en_atencion"], r["atendidos"]), (1, 1, 0))
+
+
+class FormatoTests(TestCase):
+    def test_duracion_en_minutos_y_horas(self):
+        self.assertEqual(con_horas(45.82), "45,8 min")
+        self.assertEqual(con_horas(123.31), "123,3 min (2 h 3 min)")
+        self.assertEqual(con_horas(""), "-")
+
+    def test_cambio_vs_base(self):
+        self.assertEqual(cambio_vs_base(78.3), "78,3 % menos espera")
+        self.assertEqual(cambio_vs_base(-12), "12,0 % más espera")    
