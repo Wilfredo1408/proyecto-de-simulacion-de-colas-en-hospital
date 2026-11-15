@@ -145,10 +145,20 @@ def triaje(request):
     })
 
 
+HISTORIAL_MAXIMO = 50
+
+
 def historial(request):
-    """Últimas 50 simulaciones guardadas."""
+    """Últimas simulaciones guardadas, con un resumen arriba."""
+    total = Simulacion.objects.count()
+    con_triaje = Simulacion.objects.filter(usar_triaje=True).count()
     return render(request, "colas/historial.html", {
-        "simulaciones": Simulacion.objects.all()[:50],
+        "simulaciones": Simulacion.objects.all()[:HISTORIAL_MAXIMO],
+        "total": total,
+        "maximo": HISTORIAL_MAXIMO,
+        "menor_espera": Simulacion.objects.order_by("espera_promedio").first(),
+        "con_triaje": con_triaje,
+        "sin_triaje": total - con_triaje,
     })
 
 # ---------------------------------------------------------------------------

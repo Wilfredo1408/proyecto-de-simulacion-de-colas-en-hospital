@@ -502,3 +502,34 @@ class CambioCortoTests(TestCase):
         self.assertEqual(cambio_corto(-12), "+12 %")
         self.assertEqual(cambio_corto(0.3), "≈ igual")
         self.assertEqual(cambio_corto(None), "-")
+
+
+class HistorialInterfazTests(TestCase):
+    DATOS = {"tasa_llegada": "7", "num_medicos": "2", "num_ventanillas": "2", "replicas": "1"}
+
+    def test_historial_vacio_invita_a_simular(self):
+        r = self.client.get("/historial/")
+        self.assertContains(r, "Todavía no hay simulaciones guardadas")
+        self.assertContains(r, 'href="/"')
+
+    def test_historial_con_resumen_y_tabla(self):
+        self.client.post("/", {**self.DATOS, "usar_triaje": "on"})
+        self.client.post("/", {**self.DATOS, "num_medicos": "3"})
+        r = self.client.get("/historial/")
+        self.assertEqual(r.context["total"], 2)
+        self.assertEqual((r.context["con_triaje"], r.context["sin_triaje"]), (1, 1))
+        mejor = Simulacion.objects.order_by("espera_promedio").first()
+        self.assertEqual(r.context["menor_espera"], mejor)
+        self.assertEqual(mejor.num_medicos, 3)  # con 3 médicos se espera menos
+        self.assertContains(r, "Con triaje")
+        self.assertContains(r, "Sin triaje")
+        self.assertContains(r, "1 con triaje y 1 sin triaje")
+
+    def test_historial_muestra_solo_los_ultimos(self):
+        from .views import HISTORIAL_MAXIMO
+        resultado = ejecutar_simulacion({"replicas": 1})
+        for _ in range(HISTORIAL_MAXIMO + 2):
+            guardar_simulacion({}, resultado)
+        r = self.client.get("/historial/")
+        self.assertEqual(len(r.context["simulaciones"]), HISTORIAL_MAXIMO)
+        self.assertContains(r, f"Se muestran las últimas {HISTORIAL_MAXIMO} de {HISTORIAL_MAXIMO + 2}")

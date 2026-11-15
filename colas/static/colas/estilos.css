@@ -266,3 +266,10 @@ main { flex: 1; }
 .tabla-escenarios .subencabezado th { padding-top: 0; border-top: 0; }
 .tabla-escenarios .subencabezado .etiqueta-triaje { font-size: .8rem; padding: .15rem .5rem; }
 .tabla-escenarios tr.fila-base td { background: var(--h-primario-claro); }
+
+/* ---------- Historial ---------- */
+.tabla-historial { font-size: 1rem; }
+.tabla-historial th, .tabla-historial td { padding: .6rem .55rem; }
+.tabla-historial thead th { vertical-align: bottom; font-size: .9rem; line-height: 1.2; }
+.tabla-historial td { white-space: nowrap; }
+.progreso-mini { height: .6rem; min-width: 4rem; }
