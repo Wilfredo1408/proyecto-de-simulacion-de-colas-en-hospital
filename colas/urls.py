@@ -7,4 +7,5 @@ urlpatterns = [
     path("comparar/", views.comparar, name="comparar"),
     path("triaje/", views.triaje, name="triaje"),
     path("historial/", views.historial, name="historial"),
+    path("gestion/", views.gestion, name="gestion"),
 ]

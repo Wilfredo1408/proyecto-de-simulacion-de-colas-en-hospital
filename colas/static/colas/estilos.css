@@ -159,6 +159,38 @@ main { flex: 1; }
 /* Resultado del triaje */
 .resultado-triaje .prioridad-grande { font-size: 1.6rem; font-weight: 800; }
 
+.turno-grande {
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--h-primario-oscuro);
+    letter-spacing: .02em;
+}
+
+/* ---------- Gestión en vivo ---------- */
+.indicador .card-body { position: relative; }
+.indicador-icono {
+    position: absolute;
+    top: 1rem;
+    right: 1.1rem;
+    font-size: 1.6rem;
+    color: var(--h-acento);
+    opacity: .8;
+}
+.indicador-titulo { color: var(--h-texto-suave); font-weight: 600; margin-bottom: .25rem; }
+.indicador-valor {
+    font-size: 2.6rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--h-primario-oscuro);
+    margin-bottom: 0;
+}
+.indicador-valor-texto { font-size: 1.6rem; padding-top: .45rem; }
+
+.consultorio.libre { background: #f6fbf7; }
+.consultorio.ocupado { background: #fff; }
+.tabla-cola tr.siguiente td { background: var(--h-primario-claro); }
+
 /* ---------- Glosario ---------- */
 .glosario summary {
     cursor: pointer;

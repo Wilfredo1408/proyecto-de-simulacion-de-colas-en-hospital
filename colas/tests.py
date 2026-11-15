@@ -244,3 +244,117 @@ class TriajeInterfazTests(TestCase):
         r = self.client.post("/triaje/", {"sintomas": ["resfrio"], "edad": "70"})
         self.assertRegex(r.content.decode(), r'value="resfrio"\s+id="s-resfrio"\s+checked')
         self.assertContains(r, "Amarillo · urgencia")
+
+
+class GestionEnVivoTests(TestCase):
+    URL = "/gestion/"
+
+    def registrar(self, nombre="Ana Pérez", sintomas=("resfrio",), **extra):
+        datos = {"accion": "registrar", "nombre": nombre, "sintomas": list(sintomas), **extra}
+        return self.client.post(self.URL, datos)
+
+    def llamar(self, consultorio=1, especialidad=""):
+        return self.client.post(self.URL, {"accion": "llamar", "consultorio": str(consultorio),
+                                           "especialidad": especialidad}, follow=True)
+
+    def test_pagina_carga_con_indicadores(self):
+        r = self.client.get(self.URL)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "En espera")
+        self.assertContains(r, "No hay pacientes en espera")
+
+    def test_registrar_asigna_turno_y_muestra_decision(self):
+        r = self.registrar(sintomas=["dolor_pecho"], edad="50", cedula="123456")
+        self.assertRedirects(r, self.URL, fetch_redirect_response=False)
+        p = Paciente.objects.get()
+        self.assertEqual((p.turno, p.prioridad, p.especialidad), ("T-001", "rojo", "Cardiología"))
+        r = self.client.get(self.URL)
+        self.assertContains(r, "Último paciente registrado")
+        self.assertContains(r, "Turno T-001 asignado a Ana Pérez")
+        self.assertContains(r, p.explicacion)
+
+    def test_registrar_preferente(self):
+        self.registrar(preferente="on")
+        p = Paciente.objects.get()
+        self.assertTrue(p.preferente)
+        self.assertEqual(p.prioridad, "amarillo")
+
+    def test_registrar_sin_nombre_ni_sintomas_no_guarda(self):
+        r = self.registrar(nombre="  ", sintomas=[])
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Escribe el nombre del paciente")
+        self.assertContains(r, "Marca al menos un síntoma")
+        self.assertEqual(Paciente.objects.count(), 0)
+
+    def test_registrar_con_edad_invalida_conserva_lo_escrito(self):
+        r = self.registrar(edad="abc", sintomas=["resfrio"])
+        self.assertContains(r, "La edad debe ser un número entero")
+        self.assertContains(r, 'value="Ana Pérez"')
+        self.assertRegex(r.content.decode(), r'value="resfrio"\s+id="s-resfrio"\s+checked')
+        self.assertEqual(Paciente.objects.count(), 0)
+
+    def test_llamar_asigna_consultorio(self):
+        self.registrar()
+        r = self.llamar(consultorio=2)
+        p = Paciente.objects.get()
+        self.assertEqual((p.estado, p.consultorio), (Paciente.Estado.EN_ATENCION, 2))
+        self.assertContains(r, "pase al consultorio 2")
+
+    def test_no_llama_a_consultorio_ocupado(self):
+        self.registrar(nombre="Ana")
+        self.registrar(nombre="Luis")
+        self.llamar(consultorio=1)
+        r = self.llamar(consultorio=1)
+        self.assertContains(r, "El consultorio 1 está ocupado atendiendo a T-001 (Ana)")
+        luis = Paciente.objects.get(nombre="Luis")
+        self.assertEqual(luis.estado, Paciente.Estado.EN_ESPERA)
+        self.assertEqual(Paciente.objects.filter(estado=Paciente.Estado.EN_ATENCION).count(), 1)
+
+    def test_selector_marca_consultorios_ocupados_y_libres(self):
+        self.registrar()
+        self.llamar(consultorio=1)
+        html = self.client.get(self.URL).content.decode()
+        self.assertRegex(html, r'value="1"\s+disabled>\s+Consultorio 1 · ocupado \(T-001\)')
+        self.assertRegex(html, r'value="2"\s+selected>\s+Consultorio 2 · libre')
+
+    def test_llamar_sin_pacientes_avisa(self):
+        r = self.llamar()
+        self.assertContains(r, "No hay pacientes en espera.")
+
+    def test_llamar_por_especialidad(self):
+        self.registrar(nombre="Ana", sintomas=["resfrio"])
+        self.registrar(nombre="Luis", sintomas=["fractura_sospechada"])
+        self.llamar(consultorio=1, especialidad="Traumatología")
+        self.assertEqual(Paciente.objects.get(nombre="Luis").estado, Paciente.Estado.EN_ATENCION)
+        self.assertEqual(Paciente.objects.get(nombre="Ana").estado, Paciente.Estado.EN_ESPERA)
+
+    def test_llamar_consultorio_invalido(self):
+        self.registrar()
+        r = self.llamar(consultorio=99)
+        self.assertContains(r, "Elige un consultorio válido")
+        self.assertEqual(Paciente.objects.get().estado, Paciente.Estado.EN_ESPERA)
+
+    def test_finalizar_libera_el_consultorio(self):
+        self.registrar()
+        self.llamar(consultorio=1)
+        p = Paciente.objects.get()
+        r = self.client.post(self.URL, {"accion": "finalizar", "paciente_id": str(p.pk)}, follow=True)
+        p.refresh_from_db()
+        self.assertEqual(p.estado, Paciente.Estado.ATENDIDO)
+        self.assertContains(r, "El consultorio 1 quedó libre")
+        r = self.client.post(self.URL, {"accion": "finalizar", "paciente_id": str(p.pk)}, follow=True)
+        self.assertContains(r, "ya había terminado")
+
+    def test_cola_en_orden_del_motor_y_filtro(self):
+        self.registrar(nombre="Verde", sintomas=["resfrio"])
+        self.registrar(nombre="Rojo", sintomas=["dolor_pecho"])
+        html = self.client.get(self.URL).content.decode()
+        self.assertLess(html.index(">Rojo"), html.index(">Verde"))
+        r = self.client.get(self.URL, {"especialidad": "Cardiología"})
+        self.assertEqual([p.nombre for p in r.context["cola"]], ["Rojo"])
+
+    def test_formularios_evitan_doble_envio(self):
+        r = self.client.get(self.URL)
+        self.assertContains(r, "formularios.js")
+        self.assertContains(r, 'class="card una-vez" id="form-registrar"')
+        self.assertContains(r, 'class="una-vez" id="form-llamar"')
