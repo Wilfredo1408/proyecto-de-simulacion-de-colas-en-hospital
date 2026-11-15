@@ -220,7 +220,7 @@ class PlantillaBaseTests(TestCase):
         for url in ["/", "/triaje/", "/historial/"]:
             r = self.client.get(url)
             self.assertContains(r, "bootstrap.min.css")
-            self.assertContains(r, "Proyecto Integrador · 8vo semestre")
+            self.assertContains(r, "Proyecto Integrador · 8vo semestre · Universidad Salesiana de Bolivia")
             self.assertContains(r, "Comparar escenarios")
 
     def test_menu_marca_la_seccion_actual(self):
