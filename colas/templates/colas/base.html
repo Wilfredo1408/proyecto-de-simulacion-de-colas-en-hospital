@@ -1,19 +1,84 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>{% block titulo %}Simulación de colas hospitalarias{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block titulo %}Inicio{% endblock %} · Colas Hospitalarias</title>
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'colas/estilos.css' %}">
+    {% block extra_head %}{% endblock %}
 </head>
 <body>
-    <h1>Simulación de atención hospitalaria</h1>
-    <p>Hospital genérico de segundo nivel, pacientes asegurados.</p>
-    <nav>
-        <a href="{% url 'simular' %}">Simular un día</a> |
-        <a href="{% url 'comparar' %}">Comparar escenarios</a> |
-        <a href="{% url 'triaje' %}">Clasificar un paciente (triaje)</a> |
-        <a href="{% url 'historial' %}">Historial</a>
+    {% with actual=request.resolver_match.url_name %}
+    <nav class="navbar navbar-expand-lg navbar-dark barra-hospital">
+        <div class="container-xl">
+            <a class="navbar-brand" href="{% url 'simular' %}">
+                <span class="logo-cruz"><i class="bi bi-hospital"></i></span>
+                <span>Colas Hospitalarias
+                    <small class="d-block fw-normal opacity-75" style="font-size:.8rem">Hospital de segundo nivel · pacientes asegurados</small>
+                </span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+                    aria-controls="menu" aria-expanded="false" aria-label="Abrir el menú">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="menu">
+                <ul class="navbar-nav ms-auto gap-lg-1 mt-2 mt-lg-0">
+                    <li class="nav-item">
+                        <span class="nav-link disabled" title="Disponible en la siguiente etapa">
+                            <i class="bi bi-people-fill me-1"></i>Gestión en vivo</span>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if actual == 'triaje' %}active{% endif %}" href="{% url 'triaje' %}"
+                           {% if actual == 'triaje' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-clipboard2-pulse me-1"></i>Triaje</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if actual == 'simular' %}active{% endif %}" href="{% url 'simular' %}"
+                           {% if actual == 'simular' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-cpu me-1"></i>Simular un día</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if actual == 'comparar' %}active{% endif %}" href="{% url 'comparar' %}"
+                           {% if actual == 'comparar' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-bar-chart-line me-1"></i>Comparar escenarios</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if actual == 'historial' %}active{% endif %}" href="{% url 'historial' %}"
+                           {% if actual == 'historial' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-clock-history me-1"></i>Historial</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </nav>
-    <hr>
-    {% block contenido %}{% endblock %}
+    {% endwith %}
+
+    <main class="container-xl pb-5">
+        {% if messages %}
+        <div class="mt-3">
+            {% for m in messages %}
+            <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
+                {{ m }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block contenido %}{% endblock %}
+    </main>
+
+    <footer class="pie-hospital py-3">
+        <div class="container-xl d-flex flex-column flex-md-row justify-content-between gap-1">
+            <span>Proyecto Integrador · 8vo semestre · [Universidad]</span>
+            <span>Sistema de gestión y simulación de colas hospitalarias</span>
+        </div>
+    </footer>
+
+    <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'colas/formularios.js' %}"></script>
+    {% block extra_js %}{% endblock %}
 </body>
 </html>

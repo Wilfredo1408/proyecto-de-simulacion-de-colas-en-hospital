@@ -5,7 +5,35 @@ from .models import Simulacion
 from .parametros import PARAMETROS
 from .servicios import guardar_simulacion
 from .simulacion import ejecutar_simulacion
-from .sistema_experto import SINTOMAS_ETIQUETAS, clasificar
+from .sistema_experto import ORDEN_PRIORIDAD, REGLAS, SINTOMAS_ETIQUETAS, clasificar
+
+GRUPOS_SINTOMAS = [
+    ("rojo", "Signos de alarma"),
+    ("amarillo", "Urgencias"),
+    ("verde", "Consulta externa"),
+]
+
+
+def sintomas_agrupados(marcados=()):
+    """Agrupa los síntomas del sistema experto según su urgencia, para mostrarlos
+    como casillas. Solo lee las reglas: la clasificación la hace siempre clasificar().
+
+    Un síntoma va al grupo de la regla que lo exige por sí solo; si solo aparece
+    en combinaciones (por ejemplo, rigidez de cuello), al de la más urgente.
+    """
+    def nivel(sintoma):
+        solas = [r["prioridad"] for r in REGLAS if r["si"] == {sintoma}]
+        todas = solas or [r["prioridad"] for r in REGLAS if sintoma in r["si"]]
+        return max(todas, key=ORDEN_PRIORIDAD.get)
+
+    marcados = set(marcados)
+    grupos = []
+    for prioridad, titulo in GRUPOS_SINTOMAS:
+        items = [(clave, etiqueta, clave in marcados)
+                 for clave, etiqueta in SINTOMAS_ETIQUETAS.items() if nivel(clave) == prioridad]
+        items.sort(key=lambda item: item[1])
+        grupos.append({"prioridad": prioridad, "titulo": titulo, "sintomas": items})
+    return grupos
 
 
 def simular(request):
@@ -55,14 +83,17 @@ def comparar(request):
 def triaje(request):
     """Prueba del sistema experto: marca síntomas y muestra la decisión explicada."""
     resultado = None
+    sintomas, edad_txt, preferente = [], "", False
     if request.method == "POST":
         sintomas = request.POST.getlist("sintomas")
         edad_txt = request.POST.get("edad", "").strip()
         edad = int(edad_txt) if edad_txt.isdigit() else None
         preferente = request.POST.get("preferente") == "on"
         resultado = clasificar(sintomas, edad, preferente)
+        resultado["sintomas_texto"] = [SINTOMAS_ETIQUETAS.get(s, s) for s in sintomas]
     return render(request, "colas/triaje.html", {
-        "sintomas": SINTOMAS_ETIQUETAS.items(), "resultado": resultado,
+        "grupos": sintomas_agrupados(sintomas), "resultado": resultado,
+        "edad": edad_txt, "preferente": preferente,
     })
 
 

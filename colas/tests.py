@@ -214,3 +214,33 @@ class FormatoTests(TestCase):
     def test_cambio_vs_base(self):
         self.assertEqual(cambio_vs_base(78.3), "78,3 % menos espera")
         self.assertEqual(cambio_vs_base(-12), "12,0 % más espera")    
+
+class PlantillaBaseTests(TestCase):
+    def test_menu_y_pie_en_todas_las_paginas(self):
+        for url in ["/", "/triaje/", "/historial/"]:
+            r = self.client.get(url)
+            self.assertContains(r, "bootstrap.min.css")
+            self.assertContains(r, "Proyecto Integrador · 8vo semestre")
+            self.assertContains(r, "Comparar escenarios")
+
+    def test_menu_marca_la_seccion_actual(self):
+        r = self.client.get("/triaje/")
+        self.assertContains(r, 'aria-current="page"', count=1)
+
+
+class TriajeInterfazTests(TestCase):
+    def test_grupos_incluyen_todos_los_sintomas_una_vez(self):
+        from .sistema_experto import SINTOMAS_CONOCIDOS
+        from .views import sintomas_agrupados
+        claves = [c for g in sintomas_agrupados() for c, _, _ in g["sintomas"]]
+        self.assertCountEqual(claves, SINTOMAS_CONOCIDOS)
+
+    def test_sintoma_de_combinacion_va_al_grupo_mas_urgente(self):
+        from .views import sintomas_agrupados
+        rojo = next(g for g in sintomas_agrupados() if g["prioridad"] == "rojo")
+        self.assertIn("rigidez_cuello", [c for c, _, _ in rojo["sintomas"]])
+
+    def test_triaje_conserva_lo_marcado(self):
+        r = self.client.post("/triaje/", {"sintomas": ["resfrio"], "edad": "70"})
+        self.assertRegex(r.content.decode(), r'value="resfrio"\s+id="s-resfrio"\s+checked')
+        self.assertContains(r, "Amarillo · urgencia")
