@@ -238,3 +238,10 @@ main { flex: 1; }
     .barra-hospital .navbar-brand { font-size: 1.15rem; }
     .barra-hospital .nav-link { font-size: 1rem; padding: .45rem .6rem !important; }
 }
+
+/* ---------- Simulación ---------- */
+.borde-resumen { border-left: .45rem solid var(--h-acento) !important; }
+.progress { height: 1.1rem; background: var(--h-primario-claro); }
+.barra-ocupacion { background: var(--h-acento); }
+.barra-ocupacion.alta { background: var(--h-rojo); }
+.js-plotly-plot, .plotly-graph-div { width: 100%; }

@@ -389,3 +389,66 @@ class EsperaCortaTests(TestCase):
         self.assertEqual(espera_corta(60), "1 h")
         self.assertEqual(espera_corta(123.3), "2 h 3 min")
         self.assertEqual(espera_corta(None), "-")
+
+
+class GraficosTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.resultado = ejecutar_simulacion({"replicas": 2})
+
+    def test_graficos_generan_html_de_plotly(self):
+        from .graficos import (grafico_espera_por_etapa, grafico_espera_por_prioridad,
+                               grafico_evolucion_cola)
+        for funcion, id_div in [(grafico_espera_por_etapa, "grafico-etapas"),
+                                (grafico_espera_por_prioridad, "grafico-prioridad"),
+                                (grafico_evolucion_cola, "grafico-evolucion")]:
+            html = funcion(self.resultado)
+            self.assertIn(f'id="{id_div}"', html)
+            self.assertIn("Plotly.newPlot", html)
+            self.assertNotIn("<html", html)  # fragmento, sin plotly.js incluido
+
+    def test_prioridad_sin_pacientes_de_un_color(self):
+        from .graficos import grafico_espera_por_prioridad
+        html = grafico_espera_por_prioridad({"espera_consulta_por_prioridad": {"verde": 10.0}})
+        self.assertIn("Verde (consulta externa)", html)
+        self.assertNotIn("Rojo (emergencia)", html)
+
+    def test_evolucion_marca_las_horas_de_la_jornada(self):
+        from .graficos import grafico_evolucion_cola
+        html = grafico_evolucion_cola(self.resultado)
+        self.assertIn('"0 h"', html)
+        self.assertIn('"8 h"', html)
+
+
+class SimularInterfazTests(TestCase):
+    DATOS = {"tasa_llegada": "7", "num_medicos": "2", "num_ventanillas": "2",
+             "usar_triaje": "on", "replicas": "2"}
+
+    def test_resultados_con_tres_graficos(self):
+        r = self.client.post("/", self.DATOS)
+        for id_div in ("grafico-etapas", "grafico-prioridad", "grafico-evolucion"):
+            self.assertContains(r, f'id="{id_div}"')
+        self.assertContains(r, "/vendor/plotly.min.js")
+        self.assertContains(r, "Rango probable")
+
+    def test_sin_resultados_no_carga_plotly(self):
+        r = self.client.get("/")
+        self.assertNotContains(r, "plotly.min.js")
+        self.assertContains(r, "presiona <strong>Simular</strong>")
+
+    def test_error_conserva_el_formulario(self):
+        r = self.client.post("/", {**self.DATOS, "num_medicos": "99"})
+        self.assertContains(r, "Revisa los valores")
+        self.assertNotContains(r, "grafico-etapas")
+
+    def test_plotly_js_se_sirve_sin_internet(self):
+        r = self.client.get("/vendor/plotly.min.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/javascript")
+        self.assertIn(b"plotly", b"".join(r.streaming_content)[:2000].lower())
+
+    def test_valores_decimales_con_punto_en_los_campos(self):
+        """En español Django escribe 7,0, que los campos numéricos no aceptan."""
+        r = self.client.post("/", {**self.DATOS, "tasa_llegada": "7.5"})
+        self.assertContains(r, 'value="7.5"')
+        self.assertContains(r, 'min="0.1"')

@@ -1,10 +1,16 @@
+from pathlib import Path
+
+import plotly
 from django.contrib import messages
+from django.http import FileResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from .escenarios import comparar_escenarios
+from .graficos import (grafico_espera_por_etapa, grafico_espera_por_prioridad,
+                       grafico_evolucion_cola)
 from .models import Paciente, Simulacion
-from .parametros import PARAMETROS
+from .parametros import LIMITES, PARAMETROS
 from .servicios import (atender_siguiente, cola_de_espera, finalizar_atencion,
                         guardar_simulacion, pacientes_en_atencion, registrar_paciente,
                         resumen_cola)
@@ -64,7 +70,9 @@ def simular(request):
         except (ValueError, KeyError):
             error = "Revisa los valores: deben ser números."
         else:
-            valores = config
+            valores = dict(config)
+            if valores["tasa_llegada"].is_integer():  # mostrar 7 y no 7,0
+                valores["tasa_llegada"] = int(valores["tasa_llegada"])
             try:
                 resultado = ejecutar_simulacion(config)
             except ValueError as e:
@@ -72,9 +80,26 @@ def simular(request):
             else:
                 guardar_simulacion(config, resultado)
 
+    graficos = None
+    if resultado:
+        graficos = {
+            "etapas": grafico_espera_por_etapa(resultado),
+            "prioridad": grafico_espera_por_prioridad(resultado),
+            "evolucion": grafico_evolucion_cola(resultado),
+        }
     return render(request, "colas/simular.html", {
         "valores": valores, "resultado": resultado, "error": error,
+        "graficos": graficos, "limites": LIMITES,
     })
+
+
+def plotly_js(request):
+    """Entrega plotly.min.js desde el paquete plotly instalado, para que los
+    gráficos funcionen sin internet sin guardar una copia en el repositorio."""
+    ruta = Path(plotly.__file__).parent / "package_data" / "plotly.min.js"
+    respuesta = FileResponse(open(ruta, "rb"), content_type="application/javascript")
+    respuesta["Cache-Control"] = "max-age=86400"
+    return respuesta
 
 
 def comparar(request):
