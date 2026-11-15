@@ -358,3 +358,34 @@ class GestionEnVivoTests(TestCase):
         self.assertContains(r, "formularios.js")
         self.assertContains(r, 'class="card una-vez" id="form-registrar"')
         self.assertContains(r, 'class="una-vez" id="form-llamar"')
+
+
+class PlantillasTests(TestCase):
+    def test_no_hay_comentarios_de_varias_lineas(self):
+        """{# #} solo sirve en una línea; si ocupa varias, el texto se ve en la página."""
+        import re
+        from pathlib import Path
+        carpeta = Path(__file__).parent / "templates"
+        for archivo in carpeta.rglob("*.html"):
+            for numero, linea in enumerate(archivo.read_text(encoding="utf-8").splitlines(), 1):
+                for inicio in re.finditer(r"\{#", linea):
+                    self.assertIn("#}", linea[inicio.start():],
+                                  f"{archivo.name}:{numero} usa {{# #}} en varias líneas")
+
+    def test_paginas_con_resultado_no_muestran_comentarios(self):
+        r = self.client.post("/triaje/", {"sintomas": ["resfrio"]})
+        self.assertNotContains(r, "Recibe:")
+        self.client.post("/gestion/", {"accion": "registrar", "nombre": "Ana", "sintomas": ["resfrio"]})
+        r = self.client.get("/gestion/")
+        self.assertContains(r, "Último paciente registrado")
+        self.assertNotContains(r, "Recibe:")
+        self.assertNotContains(r, "{#")
+
+
+class EsperaCortaTests(TestCase):
+    def test_formatos(self):
+        from .templatetags.formato import espera_corta
+        self.assertEqual(espera_corta(4.6), "5 min")
+        self.assertEqual(espera_corta(60), "1 h")
+        self.assertEqual(espera_corta(123.3), "2 h 3 min")
+        self.assertEqual(espera_corta(None), "-")

@@ -190,6 +190,9 @@ main { flex: 1; }
 .consultorio.libre { background: #f6fbf7; }
 .consultorio.ocupado { background: #fff; }
 .tabla-cola tr.siguiente td { background: var(--h-primario-claro); }
+.tabla-cola { font-size: 1rem; }
+.tabla-cola th, .tabla-cola td { padding: .55rem .6rem; }
+.tabla-cola th { white-space: nowrap; }
 
 /* ---------- Glosario ---------- */
 .glosario summary {
@@ -227,4 +230,11 @@ main { flex: 1; }
 
 @media (max-width: 575.98px) {
     .encabezado-pagina h1 { font-size: 1.6rem; }
+}
+
+/* Menú en una sola línea en pantallas de 992 a 1399 px (por ejemplo, 1366 px) */
+.barra-hospital .nav-link { white-space: nowrap; }
+@media (min-width: 992px) and (max-width: 1399.98px) {
+    .barra-hospital .navbar-brand { font-size: 1.15rem; }
+    .barra-hospital .nav-link { font-size: 1rem; padding: .45rem .6rem !important; }
 }

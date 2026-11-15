@@ -44,7 +44,7 @@
         <div class="card indicador h-100"><div class="card-body">
             <i class="bi bi-stopwatch indicador-icono"></i>
             <p class="indicador-titulo">Espera promedio real</p>
-            <p class="indicador-valor indicador-valor-texto">{{ resumen.espera_promedio_min|con_horas }}</p>
+            <p class="indicador-valor indicador-valor-texto" title="{{ resumen.espera_promedio_min|con_horas }}">{{ resumen.espera_promedio_min|espera_corta }}</p>
             <p class="small text-secondary mb-0">Desde que llega hasta que lo llaman.</p>
         </div></div>
     </div>
@@ -118,7 +118,7 @@
 
 {# ---------- Consultorios y cola ---------- #}
 <div class="row g-4">
-    <div class="col-lg-5">
+    <div class="col-lg-4">
         <div class="card mb-4">
             <div class="card-header"><i class="bi bi-megaphone me-1"></i>Llamar al siguiente paciente</div>
             <div class="card-body">
@@ -171,7 +171,7 @@
                                 <span class="badge text-bg-secondary ms-1">Ocupado</span></p>
                             <p class="mb-0"><span class="fw-bold">{{ c.paciente.turno }}</span> · {{ c.paciente.nombre }}</p>
                             <p class="small text-secondary mb-0">{{ c.paciente.especialidad }} ·
-                                en consulta hace {{ c.paciente.minutos_atencion|con_horas }}</p>
+                                en consulta hace {{ c.paciente.minutos_atencion|espera_corta }}</p>
                         </div>
                         <form method="post" class="una-vez">
                             {% csrf_token %}
@@ -193,7 +193,7 @@
         </div>
     </div>
 
-    <div class="col-lg-7">
+    <div class="col-lg-8">
         <div class="card">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span><i class="bi bi-list-ol me-1"></i>Cola de espera
@@ -220,13 +220,15 @@
                         <tr {% if forloop.first %}class="siguiente"{% endif %}>
                             <td class="text-secondary">{{ forloop.counter }}</td>
                             <td class="fw-bold text-nowrap">{{ p.turno }}
-                                {% if forloop.first %}<span class="badge text-bg-primary ms-1">Siguiente</span>{% endif %}</td>
+                                {% if forloop.first %}<span class="badge text-bg-primary d-block mt-1">Siguiente</span>{% endif %}</td>
                             <td>{{ p.nombre }}
-                                {% if p.preferente %}<span class="badge text-bg-info ms-1" title="Embarazo o discapacidad"><i class="bi bi-person-wheelchair me-1"></i>Preferente</span>{% endif %}
-                                {% if p.edad is not None %}<br><span class="small text-secondary">{{ p.edad }} años</span>{% endif %}</td>
-                            <td><span class="etiqueta-triaje triaje-{{ p.prioridad }}">{{ p.get_prioridad_display }}</span></td>
+                                <span class="d-block small text-secondary">
+                                    {% if p.edad is not None %}{{ p.edad }} años{% endif %}
+                                    {% if p.preferente %}<span class="badge text-bg-info" title="Embarazo o discapacidad"><i class="bi bi-person-wheelchair me-1"></i>Preferente</span>{% endif %}
+                                </span></td>
+                            <td><span class="etiqueta-triaje triaje-{{ p.prioridad }}" title="{{ p.get_prioridad_display }}">{{ p.prioridad|capfirst }}</span></td>
                             <td>{{ p.especialidad }}</td>
-                            <td class="text-nowrap">{{ p.minutos_espera|con_horas }}</td>
+                            <td class="text-nowrap" title="{{ p.minutos_espera|con_horas }}">{{ p.minutos_espera|espera_corta }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

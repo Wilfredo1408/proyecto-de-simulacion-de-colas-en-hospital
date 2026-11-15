@@ -1,6 +1,8 @@
-{# Tarjeta con la decisión del sistema experto.
-   Recibe: r (prioridad, especialidad, explicacion, sintomas_texto y, opcionales,
-   reglas, turno, nombre, cedula, edad, preferente, llegada), titulo y mostrar_reglas. #}
+{% comment %}
+Tarjeta con la decisión del sistema experto.
+Recibe: r (prioridad, especialidad, explicacion, sintomas_texto y, opcionales,
+reglas, turno, nombre, cedula, edad, preferente, llegada), titulo y mostrar_reglas.
+{% endcomment %}
 <div class="card resultado-triaje borde-{{ r.prioridad }}">
     <div class="card-header"><i class="bi bi-cpu me-1"></i>{{ titulo }}</div>
     <div class="card-body">
