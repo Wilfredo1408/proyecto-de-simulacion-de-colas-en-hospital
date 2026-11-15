@@ -35,6 +35,18 @@ def espera_corta(valor):
 
 
 @register.filter
+def cambio_corto(valor):
+    """Versión compacta para tablas: 78.3 -> '−78 %'; -12 -> '+12 %'; 0.3 -> '≈ igual'."""
+    try:
+        valor = float(valor)
+    except (TypeError, ValueError):
+        return "-"
+    if abs(valor) < 1:
+        return "≈ igual"
+    return f"−{round(valor)} %" if valor > 0 else f"+{round(abs(valor))} %"
+
+
+@register.filter
 def cambio_vs_base(valor):
     """78.3 -> '78,3 % menos espera'; -12 -> '12,0 % más espera'."""
     try:

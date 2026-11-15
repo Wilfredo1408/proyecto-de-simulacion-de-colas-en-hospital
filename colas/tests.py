@@ -452,3 +452,53 @@ class SimularInterfazTests(TestCase):
         r = self.client.post("/", {**self.DATOS, "tasa_llegada": "7.5"})
         self.assertContains(r, 'value="7.5"')
         self.assertContains(r, 'min="0.1"')
+
+
+class CompararInterfazTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.comparacion = comparar_escenarios(config_extra={"replicas": 2})
+
+    def test_efecto_del_triaje_en_rojos(self):
+        from .graficos import efecto_triaje_en_rojos
+        efectos = efecto_triaje_en_rojos(self.comparacion)
+        self.assertEqual([e["titulo"] for e in efectos][:2], ["2 médicos", "3 médicos"])
+        for e in efectos:
+            self.assertLess(e["con"], e["sin"])  # el triaje baja la espera de los rojos
+            esperado = round((e["sin"] - e["con"]) / e["sin"] * 100)
+            self.assertEqual(e["baja_pct"], esperado)
+
+    def test_efecto_ignora_parejas_incompletas(self):
+        from .graficos import efecto_triaje_en_rojos
+        solo_base = {"base": self.comparacion["base"]}
+        self.assertEqual(efecto_triaje_en_rojos(solo_base), [])
+
+    def test_graficos_de_comparacion(self):
+        from .graficos import (grafico_espera_por_escenario, grafico_prioridad_por_escenario,
+                               grafico_triaje_rojos)
+        html = grafico_triaje_rojos(self.comparacion)
+        self.assertIn('id="grafico-triaje-rojos"', html)
+        self.assertIn("Sin triaje", html)
+        self.assertIn(r"\u2212", html)  # anotación "−79 %" (Plotly escapa el signo menos)
+        self.assertIn('id="grafico-escenarios"', grafico_espera_por_escenario(self.comparacion))
+        self.assertIn('id="grafico-prioridad-escenarios"',
+                      grafico_prioridad_por_escenario(self.comparacion))
+
+    def test_pagina_muestra_mensaje_graficos_y_tabla(self):
+        r = self.client.get("/comparar/")
+        self.assertContains(r, "El triaje reduce la espera de los pacientes rojos")
+        for id_div in ("grafico-triaje-rojos", "grafico-escenarios", "grafico-prioridad-escenarios"):
+            self.assertContains(r, f'id="{id_div}"')
+        self.assertContains(r, "/vendor/plotly.min.js")
+        self.assertContains(r, "Referencia")
+        self.assertContains(r, "No aplica*", count=2)  # los dos de demanda alta
+        self.assertEqual(len(r.context["filas"]), len(ESCENARIOS))
+
+
+class CambioCortoTests(TestCase):
+    def test_formatos(self):
+        from .templatetags.formato import cambio_corto
+        self.assertEqual(cambio_corto(78.3), "−78 %")
+        self.assertEqual(cambio_corto(-12), "+12 %")
+        self.assertEqual(cambio_corto(0.3), "≈ igual")
+        self.assertEqual(cambio_corto(None), "-")

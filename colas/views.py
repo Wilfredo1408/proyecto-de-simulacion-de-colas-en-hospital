@@ -6,9 +6,11 @@ from django.http import FileResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from .escenarios import comparar_escenarios
-from .graficos import (grafico_espera_por_etapa, grafico_espera_por_prioridad,
-                       grafico_evolucion_cola)
+from .escenarios import ESCENARIOS, comparar_escenarios
+from .graficos import (NOMBRES_CORTOS, efecto_triaje_en_rojos, grafico_espera_por_escenario,
+                       grafico_espera_por_etapa, grafico_espera_por_prioridad,
+                       grafico_evolucion_cola, grafico_prioridad_por_escenario,
+                       grafico_triaje_rojos)
 from .models import Paciente, Simulacion
 from .parametros import LIMITES, PARAMETROS
 from .servicios import (atender_siguiente, cola_de_espera, finalizar_atencion,
@@ -102,10 +104,27 @@ def plotly_js(request):
     return respuesta
 
 
+REPLICAS_COMPARACION = 10
+
+
 def comparar(request):
-    """Ejecuta todos los escenarios (10 réplicas cada uno) y los muestra en una tabla."""
+    """Ejecuta los seis escenarios (10 réplicas cada uno, con la misma semilla)
+    y los muestra en gráficos y en una tabla."""
+    comparacion = comparar_escenarios(config_extra={"replicas": REPLICAS_COMPARACION})
+    efectos = efecto_triaje_en_rojos(comparacion)
+    filas = [{"clave": clave, "corto": NOMBRES_CORTOS.get(clave, r["nombre"]),
+              "triaje": ESCENARIOS[clave]["usar_triaje"], "r": r}
+             for clave, r in comparacion.items()]
     return render(request, "colas/comparar.html", {
-        "comparacion": comparar_escenarios(config_extra={"replicas": 10}),
+        "filas": filas,
+        "efectos": efectos,
+        "principal": efectos[0] if efectos else None,
+        "replicas": REPLICAS_COMPARACION,
+        "graficos": {
+            "triaje_rojos": grafico_triaje_rojos(comparacion),
+            "escenarios": grafico_espera_por_escenario(comparacion),
+            "prioridad": grafico_prioridad_por_escenario(comparacion),
+        },
     })
 
 

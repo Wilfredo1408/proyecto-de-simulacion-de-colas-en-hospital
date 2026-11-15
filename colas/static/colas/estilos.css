@@ -245,3 +245,24 @@ main { flex: 1; }
 .barra-ocupacion { background: var(--h-acento); }
 .barra-ocupacion.alta { background: var(--h-rojo); }
 .js-plotly-plot, .plotly-graph-div { width: 100%; }
+
+/* ---------- Comparación de escenarios ---------- */
+.mensaje-triaje { border-left: .5rem solid var(--h-rojo) !important; }
+.mensaje-titulo { font-size: 1.75rem; font-weight: 800; color: var(--h-primario-oscuro); line-height: 1.25; }
+.cifra-roja { color: var(--h-rojo); white-space: nowrap; }
+.pastilla-efecto {
+    background: #fff;
+    border: 1px solid var(--h-borde);
+    border-radius: .65rem;
+    padding: .45rem .75rem;
+    font-size: .95rem;
+}
+.muestra-color { display: inline-block; width: .85rem; height: .85rem; border-radius: .2rem; vertical-align: -.05rem; margin-right: .3rem; }
+.tabla-escenarios { font-size: 1rem; }
+.tabla-escenarios th, .tabla-escenarios td { padding: .6rem .55rem; }
+.tabla-escenarios thead th { vertical-align: bottom; font-size: .9rem; line-height: 1.2; }
+.tabla-escenarios td { white-space: nowrap; }
+.tabla-escenarios td:first-child { white-space: normal; min-width: 11rem; }
+.tabla-escenarios .subencabezado th { padding-top: 0; border-top: 0; }
+.tabla-escenarios .subencabezado .etiqueta-triaje { font-size: .8rem; padding: .15rem .5rem; }
+.tabla-escenarios tr.fila-base td { background: var(--h-primario-claro); }
