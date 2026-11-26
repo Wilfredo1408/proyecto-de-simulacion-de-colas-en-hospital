@@ -1,0 +1,48 @@
+{% comment %}
+Tarjeta con la decisión del sistema experto.
+Recibe: r (prioridad, especialidad, explicacion, sintomas_texto y, opcionales,
+reglas, turno, nombre, cedula, edad, preferente, llegada), titulo y mostrar_reglas.
+{% endcomment %}
+<div class="card resultado-triaje borde-{{ r.prioridad }}">
+    <div class="card-header"><i class="bi bi-cpu me-1"></i>{{ titulo }}</div>
+    <div class="card-body">
+        {% if r.turno %}
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+            <div>
+                <p class="text-secondary mb-1">Paciente</p>
+                <p class="fs-5 fw-semibold mb-0">{{ r.nombre }}</p>
+                <p class="small text-secondary mb-0">
+                    {% if r.cedula %}C.I. {{ r.cedula }} · {% endif %}{% if r.edad is not None %}{{ r.edad }} años · {% endif %}llegó a las {{ r.llegada|time:"H:i" }}
+                    {% if r.preferente %}<br><span class="badge text-bg-info mt-1"><i class="bi bi-person-wheelchair me-1"></i>Preferente</span>{% endif %}
+                </p>
+            </div>
+            <div class="text-end">
+                <p class="text-secondary mb-1">Turno</p>
+                <p class="turno-grande mb-0">{{ r.turno }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <p class="text-secondary mb-1">Urgencia</p>
+        <p class="mb-3"><span class="etiqueta-triaje triaje-{{ r.prioridad }} prioridad-grande">
+            {% if r.prioridad == "rojo" %}Rojo · emergencia
+            {% elif r.prioridad == "amarillo" %}Amarillo · urgencia
+            {% else %}Verde · consulta externa{% endif %}</span></p>
+
+        <p class="text-secondary mb-1">Especialidad</p>
+        <p class="fs-4 fw-semibold mb-3">{{ r.especialidad }}</p>
+
+        <p class="text-secondary mb-1">Motivo</p>
+        <p class="mb-3">{{ r.explicacion }}</p>
+
+        {% if r.sintomas_texto %}
+        <p class="text-secondary mb-1">Síntomas marcados</p>
+        <p class="mb-0">{{ r.sintomas_texto|join:", " }}</p>
+        {% endif %}
+
+        {% if mostrar_reglas %}
+        <p class="small text-secondary mb-0 mt-3">Reglas aplicadas:
+            {{ r.reglas|join:", "|default:"ninguna" }}</p>
+        {% endif %}
+    </div>
+</div>

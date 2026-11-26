@@ -1,40 +1,123 @@
 {% extends "colas/base.html" %}
 {% load formato %}
 {% block titulo %}Comparar escenarios{% endblock %}
+{% block extra_head %}<script src="{% url 'plotly_js' %}"></script>{% endblock %}
 {% block contenido %}
-<h2>Comparación de escenarios</h2>
-<p>Cada fila es una situación distinta del hospital. Los valores son el promedio de 10 repeticiones.
-   La última columna compara con el escenario base.</p>
+<div class="encabezado-pagina">
+    <h1><i class="bi bi-bar-chart-line me-2"></i>Comparación de escenarios</h1>
+    <p>Seis situaciones del hospital simuladas con los mismos pacientes, para que la comparación sea justa.
+       Cada valor es el promedio de {{ replicas }} repeticiones.</p>
+</div>
 
-<table border="1" cellpadding="4">
-    <tr>
-        <th>Escenario</th>
-        <th>Espera promedio</th>
-        <th>El 90 % esperó menos de</th>
-        <th>Espera más larga</th>
-        <th>Pacientes atendidos</th>
-        <th>Ocupación de médicos</th>
-        <th>Espera en consulta: rojo</th>
-        <th>Espera en consulta: amarillo</th>
-        <th>Espera en consulta: verde</th>
-        <th>Cambio vs. escenario base</th>
-    </tr>
-    {% for clave, r in comparacion.items %}
-    <tr>
-        <td>{{ r.nombre }}</td>
-        <td>{{ r.espera_promedio|con_horas }}</td>
-        <td>{{ r.percentil_90|con_horas }}</td>
-        <td>{{ r.espera_maxima|con_horas }}</td>
-        <td>{{ r.atendidos }}</td>
-        <td>{{ r.utilizacion_medicos }} %</td>
-        <td>{{ r.espera_consulta_por_prioridad.rojo|con_horas }}</td>
-        <td>{{ r.espera_consulta_por_prioridad.amarillo|con_horas }}</td>
-        <td>{{ r.espera_consulta_por_prioridad.verde|con_horas }}</td>
-        <td>{% if clave == "base" %}Referencia{% else %}{{ r.mejora_vs_base_pct|cambio_vs_base }}{% endif %}</td>
-    </tr>
-    {% endfor %}
-</table>
-<p><small>Los escenarios de demanda alta no se comparan con el base, porque llegan más pacientes.</small></p>
+{# ---------- Mensaje principal: el triaje protege a los rojos ---------- #}
+{% if principal %}
+<div class="card mensaje-triaje mb-4">
+    <div class="card-body">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-5">
+                <p class="text-uppercase small fw-bold mb-2" style="color:var(--h-rojo); letter-spacing:.06em">
+                    <i class="bi bi-heart-pulse me-1"></i>Resultado principal</p>
+                <h2 class="mensaje-titulo">El triaje reduce la espera de los pacientes rojos
+                    en un <span class="cifra-roja">{{ principal.baja_pct }} %</span></h2>
+                <p class="mb-3">Con {{ principal.titulo }}, un paciente en emergencia esperaba al médico
+                    <strong>{{ principal.sin|espera_corta }}</strong> sin triaje y
+                    <strong>{{ principal.con|espera_corta }}</strong> con triaje.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for e in efectos %}
+                    <div class="pastilla-efecto">
+                        <span class="small text-secondary d-block">{{ e.titulo }}</span>
+                        <span class="fw-semibold">{{ e.sin|espera_corta }}
+                            <i class="bi bi-arrow-right mx-1"></i>{{ e.con|espera_corta }}</span>
+                        <span class="badge text-bg-danger ms-1">−{{ e.baja_pct }} %</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-lg-7">
+                {{ graficos.triaje_rojos|safe }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-hourglass-split me-1"></i>Espera promedio de todos los pacientes</div>
+            <div class="card-body">
+                {{ graficos.escenarios|safe }}
+                <p class="small text-secondary mb-0">
+                    <span class="muestra-color" style="background:var(--h-primario)"></span>Sin triaje
+                    <span class="muestra-color ms-3" style="background:var(--h-acento)"></span>Con triaje.
+                    El promedio casi no cambia con el triaje; lo que lo baja es agregar médicos.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-bar-chart me-1"></i>Cómo reparte la espera el triaje</div>
+            <div class="card-body">
+                {{ graficos.prioridad|safe }}
+                <p class="small text-secondary mb-0">Sin triaje, todos los colores esperan parecido. Con triaje,
+                    los rojos pasan primero y los verdes esperan más: la espera se ordena según la urgencia.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ---------- Tabla ---------- #}
+<div class="card">
+    <div class="card-header"><i class="bi bi-table me-1"></i>Todos los resultados</div>
+    <div class="table-responsive">
+        <table class="table align-middle tabla-escenarios mb-0">
+            <thead>
+                <tr>
+                    <th>Escenario</th>
+                    <th>Espera promedio</th>
+                    <th>El 90 % esperó menos de</th>
+                    <th>Espera más larga</th>
+                    <th>Atendidos</th>
+                    <th>Ocupación de médicos</th>
+                    <th class="text-center" colspan="3">Espera para ver al médico</th>
+                    <th>Espera vs. base</th>
+                </tr>
+                <tr class="subencabezado">
+                    <th colspan="6"></th>
+                    <th><span class="etiqueta-triaje triaje-rojo">Rojo</span></th>
+                    <th><span class="etiqueta-triaje triaje-amarillo">Amarillo</span></th>
+                    <th><span class="etiqueta-triaje triaje-verde">Verde</span></th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in filas %}
+                <tr {% if f.clave == "base" %}class="fila-base"{% endif %}>
+                    <td class="fw-semibold">{{ f.corto }}
+                        {% if f.triaje %}<span class="badge text-bg-success ms-1">Triaje</span>{% endif %}</td>
+                    <td title="{{ f.r.espera_promedio|con_horas }}">{{ f.r.espera_promedio|espera_corta }}</td>
+                    <td title="{{ f.r.percentil_90|con_horas }}">{{ f.r.percentil_90|espera_corta }}</td>
+                    <td title="{{ f.r.espera_maxima|con_horas }}">{{ f.r.espera_maxima|espera_corta }}</td>
+                    <td>{{ f.r.atendidos }}</td>
+                    <td>{{ f.r.utilizacion_medicos|floatformat:0 }} %</td>
+                    <td class="fw-semibold" style="color:var(--h-rojo)">{{ f.r.espera_consulta_por_prioridad.rojo|espera_corta }}</td>
+                    <td>{{ f.r.espera_consulta_por_prioridad.amarillo|espera_corta }}</td>
+                    <td>{{ f.r.espera_consulta_por_prioridad.verde|espera_corta }}</td>
+                    <td>
+                        {% if f.clave == "base" %}<span class="badge text-bg-secondary">Referencia</span>
+                        {% elif f.r.mejora_vs_base_pct is None %}<span class="text-secondary small">No aplica*</span>
+                        {% else %}<span title="{{ f.r.mejora_vs_base_pct|cambio_vs_base }}">{{ f.r.mejora_vs_base_pct|cambio_corto }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer bg-white small text-secondary">
+        * Los escenarios de demanda alta no se comparan con el base porque llegan más pacientes
+        (10 por hora en vez de 7). Pasa el mouse sobre un tiempo para verlo en minutos exactos.
+    </div>
+</div>
 
 {% include "colas/glosario.html" %}
 {% endblock %}

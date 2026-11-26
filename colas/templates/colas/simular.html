@@ -1,72 +1,183 @@
 {% extends "colas/base.html" %}
-{% load formato %}
-{% block titulo %}Simular un día de atención{% endblock %}
+{% load formato l10n %}
+{% block titulo %}Simular un día{% endblock %}
+{% block extra_head %}
+{% if graficos %}<script src="{% url 'plotly_js' %}"></script>{% endif %}
+{% endblock %}
 {% block contenido %}
-<h2>Simular un día de atención</h2>
-<p>Reproduce una jornada de 8 horas del hospital con los valores que elijas y
-   muestra cuánto esperan los pacientes.</p>
+<div class="encabezado-pagina">
+    <h1><i class="bi bi-cpu me-2"></i>Simular un día de atención</h1>
+    <p>Reproduce una jornada de 8 horas del hospital con los valores que elijas y
+       muestra cuánto esperan los pacientes en cada etapa.</p>
+</div>
 
-<form method="post">
-    {% csrf_token %}
-    <p><label>Pacientes que llegan por hora<br>
-        <input type="number" step="any" name="tasa_llegada" value="{{ valores.tasa_llegada }}"></label></p>
-    <p><label>Número de médicos<br>
-        <input type="number" name="num_medicos" value="{{ valores.num_medicos }}"></label></p>
-    <p><label>Número de ventanillas (registro y admisión)<br>
-        <input type="number" name="num_ventanillas" value="{{ valores.num_ventanillas }}"></label></p>
-    <p><label>Repeticiones de la simulación (1 a 50)<br>
-        <input type="number" name="replicas" value="{{ valores.replicas }}"></label><br>
-        <small>Más repeticiones dan un resultado más estable.</small></p>
-    <p><label>
-        <input type="checkbox" name="usar_triaje" {% if valores.usar_triaje %}checked{% endif %}>
-        Atender primero los casos más urgentes (triaje con sistema experto)</label></p>
-    <button type="submit">Simular</button>
-</form>
+<div class="row g-4">
+    {# ---------- Parámetros ---------- #}
+    <div class="col-lg-4">
+        <form method="post" class="card una-vez">
+            {% csrf_token %}
+            <div class="card-header"><i class="bi bi-sliders me-1"></i>Parámetros del día</div>
+            <div class="card-body">
+                {% if error %}
+                <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</div>
+                {% endif %}
+                <div class="mb-3">
+                    <label for="tasa_llegada" class="form-label fw-semibold">Pacientes que llegan por hora</label>
+                    <input type="number" step="any" id="tasa_llegada" name="tasa_llegada" class="form-control form-control-lg"
+                           value="{{ valores.tasa_llegada|unlocalize }}" min="{{ limites.tasa_llegada.0|unlocalize }}" max="{{ limites.tasa_llegada.1|unlocalize }}" required>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label for="num_medicos" class="form-label fw-semibold">Médicos</label>
+                        <input type="number" id="num_medicos" name="num_medicos" class="form-control form-control-lg"
+                               value="{{ valores.num_medicos|unlocalize }}" min="{{ limites.num_medicos.0|unlocalize }}" max="{{ limites.num_medicos.1|unlocalize }}" required>
+                    </div>
+                    <div class="col-6">
+                        <label for="num_ventanillas" class="form-label fw-semibold">Ventanillas</label>
+                        <input type="number" id="num_ventanillas" name="num_ventanillas" class="form-control form-control-lg"
+                               value="{{ valores.num_ventanillas|unlocalize }}" min="{{ limites.num_ventanillas.0|unlocalize }}" max="{{ limites.num_ventanillas.1|unlocalize }}" required>
+                    </div>
+                    <div class="col-12 form-text mt-1">Las ventanillas atienden el registro y la admisión.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="replicas" class="form-label fw-semibold">Repeticiones</label>
+                    <input type="number" id="replicas" name="replicas" class="form-control form-control-lg"
+                           value="{{ valores.replicas|unlocalize }}" min="{{ limites.replicas.0|unlocalize }}" max="{{ limites.replicas.1|unlocalize }}" required>
+                    <div class="form-text">De {{ limites.replicas.0|unlocalize }} a {{ limites.replicas.1|unlocalize }}. Más repeticiones dan un resultado más estable.</div>
+                </div>
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" role="switch" id="usar_triaje" name="usar_triaje"
+                           {% if valores.usar_triaje %}checked{% endif %}>
+                    <label class="form-check-label" for="usar_triaje">Usar triaje
+                        <span class="d-block small text-secondary">Atender primero los casos más urgentes, según el sistema experto.</span></label>
+                </div>
+            </div>
+            <div class="card-footer bg-white border-0 pb-3 px-3">
+                <button type="submit" class="btn btn-primary btn-lg w-100">
+                    <i class="bi bi-play-fill me-1"></i>Simular</button>
+                <p class="small text-secondary mt-2 mb-0">Cada simulación se guarda en el
+                    <a href="{% url 'historial' %}">historial</a>.</p>
+            </div>
+        </form>
+    </div>
 
-{% if error %}<p style="color:red">{{ error }}</p>{% endif %}
+    {# ---------- Resultados ---------- #}
+    <div class="col-lg-8">
+        {% if resultado %}
+        <h2 class="visually-hidden">Resultados</h2>
+        <div class="card mb-4 borde-resumen">
+            <div class="card-body">
+                <p class="fs-5 mb-1">Se atendieron <strong>{{ resultado.atendidos }} pacientes</strong>
+                    {% if resultado.replicas > 1 %}<span class="text-secondary">(promedio de {{ resultado.replicas }} repeticiones)</span>{% endif %}.
+                    Cada uno esperó en promedio <strong>{{ resultado.espera_promedio|con_horas }}</strong>
+                    entre registro, admisión y consulta.</p>
+                {% if resultado.utilizacion_medicos >= 85 %}
+                <p class="mb-0 text-danger-emphasis"><i class="bi bi-exclamation-circle me-1"></i>Los médicos estuvieron muy ocupados
+                    ({{ resultado.utilizacion_medicos }} % del tiempo): cualquier aumento de pacientes forma filas largas.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="card indicador h-100"><div class="card-body">
+                    <p class="indicador-titulo">Espera promedio</p>
+                    <p class="indicador-valor indicador-valor-texto" title="{{ resultado.espera_promedio|con_horas }}">{{ resultado.espera_promedio|espera_corta }}</p>
+                    {% if resultado.intervalo_confianza %}
+                    <p class="small text-secondary mb-0">Rango probable:
+                        {{ resultado.intervalo_confianza.espera_promedio.0|espera_corta }} a
+                        {{ resultado.intervalo_confianza.espera_promedio.1|espera_corta }}</p>
+                    {% endif %}
+                </div></div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card indicador h-100"><div class="card-body">
+                    <p class="indicador-titulo">El 90 % esperó menos de</p>
+                    <p class="indicador-valor indicador-valor-texto" title="{{ resultado.percentil_90|con_horas }}">{{ resultado.percentil_90|espera_corta }}</p>
+                </div></div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card indicador h-100"><div class="card-body">
+                    <p class="indicador-titulo">Espera más larga</p>
+                    <p class="indicador-valor indicador-valor-texto" title="{{ resultado.espera_maxima|con_horas }}">{{ resultado.espera_maxima|espera_corta }}</p>
+                </div></div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card indicador h-100"><div class="card-body">
+                    <p class="indicador-titulo">Cola máxima</p>
+                    <p class="indicador-valor indicador-valor-texto">{{ resultado.cola_maxima_consulta|floatformat:"0" }} pac.</p>
+                    <p class="small text-secondary mb-0">Esperando a un médico a la vez.</p>
+                </div></div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-speedometer2 me-1"></i>Ocupación de los recursos</div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between"><span>Médicos</span><strong>{{ resultado.utilizacion_medicos }} %</strong></div>
+                <div class="progress mb-3" role="progressbar" aria-label="Ocupación de los médicos"
+                     aria-valuenow="{{ resultado.utilizacion_medicos|stringformat:'f' }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar barra-ocupacion {% if resultado.utilizacion_medicos >= 85 %}alta{% endif %}"
+                         style="width: {{ resultado.utilizacion_medicos|stringformat:'f' }}%"></div>
+                </div>
+                <div class="d-flex justify-content-between"><span>Ventanillas</span><strong>{{ resultado.utilizacion_ventanillas }} %</strong></div>
+                <div class="progress" role="progressbar" aria-label="Ocupación de las ventanillas"
+                     aria-valuenow="{{ resultado.utilizacion_ventanillas|stringformat:'f' }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar barra-ocupacion {% if resultado.utilizacion_ventanillas >= 85 %}alta{% endif %}"
+                         style="width: {{ resultado.utilizacion_ventanillas|stringformat:'f' }}%"></div>
+                </div>
+                <p class="small text-secondary mt-2 mb-0">Cerca del 100 % los recursos están saturados y se forman filas largas.</p>
+            </div>
+        </div>
+        {% else %}
+        <div class="card h-100">
+            <div class="card-body d-flex flex-column justify-content-center text-center text-secondary py-5">
+                <i class="bi bi-graph-up-arrow display-4 mb-3" style="color:var(--h-acento)"></i>
+                <p class="mb-0">Elige los parámetros y presiona <strong>Simular</strong>.<br>
+                   Aquí verás cuánto esperan los pacientes, qué tan ocupados están los médicos
+                   y cómo cambia la fila durante el día.</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
 
 {% if resultado %}
-<h2>Resultados</h2>
-<p>Se atendieron <strong>{{ resultado.atendidos }} pacientes</strong>
-   {% if resultado.replicas > 1 %}(promedio de {{ resultado.replicas }} repeticiones){% endif %}.
-   Cada uno esperó en promedio <strong>{{ resultado.espera_promedio|con_horas }}</strong>
-   entre registro, admisión y consulta.</p>
-{% if resultado.utilizacion_medicos >= 85 %}
-<p>Los médicos estuvieron muy ocupados: cualquier aumento de pacientes forma filas largas.</p>
-{% endif %}
-
-<ul>
-    <li>Espera promedio: {{ resultado.espera_promedio|con_horas }}
-        {% if resultado.intervalo_confianza %}<br>
-        <small>Rango probable (95 % de confianza):
-        {{ resultado.intervalo_confianza.espera_promedio.0|con_horas }} a
-        {{ resultado.intervalo_confianza.espera_promedio.1|con_horas }}</small>{% endif %}</li>
-    <li>El 90 % de los pacientes esperó menos de: {{ resultado.percentil_90|con_horas }}</li>
-    <li>Espera más larga: {{ resultado.espera_maxima|con_horas }}</li>
-    <li>Ocupación de los médicos: {{ resultado.utilizacion_medicos }} %</li>
-    <li>Ocupación de las ventanillas: {{ resultado.utilizacion_ventanillas }} %</li>
-    <li>Mayor cantidad de pacientes esperando a un médico a la vez: {{ resultado.cola_maxima_consulta }}</li>
-</ul>
-
-<h3>Espera promedio en cada etapa</h3>
-<table border="1" cellpadding="4">
-    <tr><th>Registro</th><th>Admisión</th><th>Consulta médica</th></tr>
-    <tr>
-        <td>{{ resultado.esperas_por_etapa.registro|con_horas }}</td>
-        <td>{{ resultado.esperas_por_etapa.admision|con_horas }}</td>
-        <td>{{ resultado.esperas_por_etapa.consulta|con_horas }}</td>
-    </tr>
-</table>
-
-<h3>Espera para ver al médico, según urgencia</h3>
-<table border="1" cellpadding="4">
-    <tr><th>Rojo (emergencia)</th><th>Amarillo (urgencia)</th><th>Verde (consulta externa)</th></tr>
-    <tr>
-        <td>{{ resultado.espera_consulta_por_prioridad.rojo|con_horas }}</td>
-        <td>{{ resultado.espera_consulta_por_prioridad.amarillo|con_horas }}</td>
-        <td>{{ resultado.espera_consulta_por_prioridad.verde|con_horas }}</td>
-    </tr>
-</table>
+{# ---------- Gráficos ---------- #}
+<div class="row g-4 mt-0">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-bar-chart me-1"></i>Espera promedio en cada etapa</div>
+            <div class="card-body">
+                {{ graficos.etapas|safe }}
+                <p class="small text-secondary mb-0">Muestra en qué parte del recorrido se forma la fila.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-bar-chart me-1"></i>Espera para ver al médico, según urgencia</div>
+            <div class="card-body">
+                {{ graficos.prioridad|safe }}
+                <p class="small text-secondary mb-0">
+                    {% if valores.usar_triaje %}Con triaje, los casos rojos pasan primero y esperan menos.
+                    {% else %}Sin triaje se atiende por orden de llegada: todos esperan parecido.{% endif %}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-graph-up me-1"></i>Pacientes esperando a un médico durante el día</div>
+            <div class="card-body">
+                {{ graficos.evolucion|safe }}
+                <p class="small text-secondary mb-0">Cuántos pacientes esperaban a un médico, medido cada
+                    10 minutos durante las 8 horas en que llegan pacientes{% if resultado.replicas > 1 %}
+                    (promedio de las {{ resultado.replicas }} repeticiones){% endif %}. Si la línea sube sin
+                    bajar, los médicos no alcanzan a atender a todos los que llegan.</p>
+            </div>
+        </div>
+    </div>
+</div>
 {% endif %}
 
 {% include "colas/glosario.html" %}

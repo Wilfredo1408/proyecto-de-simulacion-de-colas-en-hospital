@@ -1,0 +1,275 @@
+/* Estilos del sistema: colores de hospital y lectura cómoda en proyector. */
+
+:root {
+    --h-primario: #0a5c7a;         /* azul petróleo */
+    --h-primario-oscuro: #073f54;
+    --h-primario-claro: #e3f1f6;
+    --h-acento: #12a39a;           /* verde azulado */
+    --h-fondo: #f3f7f9;
+    --h-texto: #1d2a33;
+    --h-texto-suave: #52646f;
+    --h-borde: #d5e1e7;
+
+    /* Colores del triaje */
+    --h-rojo: #c62828;
+    --h-amarillo: #f2b705;
+    --h-verde: #2e7d32;
+
+    /* Bootstrap toma estos valores */
+    --bs-body-font-size: 1.125rem;  /* 18 px: legible en proyector */
+    --bs-body-color: var(--h-texto);
+    --bs-body-bg: var(--h-fondo);
+    --bs-primary: var(--h-primario);
+    --bs-primary-rgb: 10, 92, 122;
+    --bs-link-color: var(--h-primario);
+    --bs-link-color-rgb: 10, 92, 122;
+    --bs-link-hover-color: var(--h-primario-oscuro);
+    --bs-border-color: var(--h-borde);
+}
+
+body {
+    background: var(--h-fondo);
+    color: var(--h-texto);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main { flex: 1; }
+
+/* ---------- Barra superior ---------- */
+.barra-hospital {
+    background: linear-gradient(90deg, var(--h-primario-oscuro), var(--h-primario));
+    box-shadow: 0 2px 6px rgba(7, 63, 84, .25);
+}
+.barra-hospital .navbar-brand {
+    font-weight: 700;
+    letter-spacing: .01em;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+.logo-cruz {
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: .55rem;
+    background: #fff;
+    color: var(--h-primario);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+}
+.barra-hospital .nav-link {
+    color: rgba(255, 255, 255, .85);
+    font-weight: 500;
+    border-radius: .5rem;
+    padding: .5rem .85rem !important;
+}
+.barra-hospital .nav-link:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+.barra-hospital .nav-link.active { color: var(--h-primario-oscuro); background: #fff; }
+.barra-hospital .nav-link.disabled { color: rgba(255, 255, 255, .45); }
+
+/* ---------- Encabezado de cada página ---------- */
+.encabezado-pagina { margin: 1.75rem 0 1.25rem; }
+.encabezado-pagina h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--h-primario-oscuro);
+    margin-bottom: .35rem;
+}
+.encabezado-pagina p { color: var(--h-texto-suave); margin: 0; max-width: 60rem; }
+
+/* ---------- Tarjetas ---------- */
+.card {
+    border: 1px solid var(--h-borde);
+    border-radius: .9rem;
+    box-shadow: 0 1px 3px rgba(16, 42, 56, .06);
+}
+.card-header {
+    background: #fff;
+    border-bottom: 1px solid var(--h-borde);
+    font-weight: 600;
+    color: var(--h-primario-oscuro);
+    border-radius: .9rem .9rem 0 0 !important;
+    padding: .9rem 1.25rem;
+}
+
+/* ---------- Botones ---------- */
+.btn-primary {
+    --bs-btn-bg: var(--h-primario);
+    --bs-btn-border-color: var(--h-primario);
+    --bs-btn-hover-bg: var(--h-primario-oscuro);
+    --bs-btn-hover-border-color: var(--h-primario-oscuro);
+    --bs-btn-active-bg: var(--h-primario-oscuro);
+    --bs-btn-active-border-color: var(--h-primario-oscuro);
+    --bs-btn-disabled-bg: var(--h-primario);
+    --bs-btn-disabled-border-color: var(--h-primario);
+}
+.btn-acento {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--h-acento);
+    --bs-btn-border-color: var(--h-acento);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #0e857e;
+    --bs-btn-hover-border-color: #0e857e;
+    --bs-btn-active-bg: #0e857e;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: var(--h-acento);
+    --bs-btn-disabled-border-color: var(--h-acento);
+}
+.btn { font-weight: 600; }
+
+/* ---------- Triaje: etiquetas y bandas de color ---------- */
+.etiqueta-triaje {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .7rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: .95rem;
+    white-space: nowrap;
+}
+.etiqueta-triaje::before {
+    content: "";
+    width: .65rem;
+    height: .65rem;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .9;
+}
+.triaje-rojo     { background: #fbe4e4; color: var(--h-rojo); }
+.triaje-amarillo { background: #fff4cc; color: #7a5b00; }
+.triaje-verde    { background: #e2f3e3; color: var(--h-verde); }
+
+.borde-rojo     { border-left: .45rem solid var(--h-rojo) !important; }
+.borde-amarillo { border-left: .45rem solid var(--h-amarillo) !important; }
+.borde-verde    { border-left: .45rem solid var(--h-verde) !important; }
+
+/* Grupos de síntomas en los formularios */
+.grupo-sintomas { border: 1px solid var(--h-borde); border-radius: .75rem; padding: .9rem 1rem; background: #fff; }
+.grupo-sintomas h3 { font-size: 1rem; font-weight: 700; margin-bottom: .6rem; }
+.grupo-sintomas.rojo h3     { color: var(--h-rojo); }
+.grupo-sintomas.amarillo h3 { color: #7a5b00; }
+.grupo-sintomas.verde h3    { color: var(--h-verde); }
+.form-check-input { width: 1.2em; height: 1.2em; }
+.form-check-input:checked { background-color: var(--h-primario); border-color: var(--h-primario); }
+
+/* Resultado del triaje */
+.resultado-triaje .prioridad-grande { font-size: 1.6rem; font-weight: 800; }
+
+.turno-grande {
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--h-primario-oscuro);
+    letter-spacing: .02em;
+}
+
+/* ---------- Gestión en vivo ---------- */
+.indicador .card-body { position: relative; }
+.indicador-icono {
+    position: absolute;
+    top: 1rem;
+    right: 1.1rem;
+    font-size: 1.6rem;
+    color: var(--h-acento);
+    opacity: .8;
+}
+.indicador-titulo { color: var(--h-texto-suave); font-weight: 600; margin-bottom: .25rem; }
+.indicador-valor {
+    font-size: 2.6rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--h-primario-oscuro);
+    margin-bottom: 0;
+}
+.indicador-valor-texto { font-size: 1.6rem; padding-top: .45rem; }
+
+.consultorio.libre { background: #f6fbf7; }
+.consultorio.ocupado { background: #fff; }
+.tabla-cola tr.siguiente td { background: var(--h-primario-claro); }
+.tabla-cola { font-size: 1rem; }
+.tabla-cola th, .tabla-cola td { padding: .55rem .6rem; }
+.tabla-cola th { white-space: nowrap; }
+
+/* ---------- Glosario ---------- */
+.glosario summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--h-primario);
+    padding: .85rem 1.25rem;
+    list-style: none;
+}
+.glosario summary::-webkit-details-marker { display: none; }
+.glosario summary::before { content: "\25B8"; display: inline-block; margin-right: .5rem; transition: transform .15s; }
+.glosario[open] summary::before { transform: rotate(90deg); }
+.glosario dt { color: var(--h-primario-oscuro); }
+.glosario dd { color: var(--h-texto-suave); margin-bottom: .8rem; }
+
+/* ---------- Tablas ---------- */
+.table { --bs-table-bg: #fff; margin-bottom: 0; }
+.table thead th {
+    background: var(--h-primario-claro);
+    color: var(--h-primario-oscuro);
+    font-weight: 600;
+    border-bottom-width: 1px;
+}
+
+/* ---------- Pie de página ---------- */
+.pie-hospital {
+    background: #fff;
+    border-top: 1px solid var(--h-borde);
+    color: var(--h-texto-suave);
+    font-size: .95rem;
+}
+
+/* Botón mientras se envía el formulario */
+.btn .spinner-border { width: 1em; height: 1em; border-width: .15em; vertical-align: -.15em; }
+
+@media (max-width: 575.98px) {
+    .encabezado-pagina h1 { font-size: 1.6rem; }
+}
+
+/* Menú en una sola línea en pantallas de 992 a 1399 px (por ejemplo, 1366 px) */
+.barra-hospital .nav-link { white-space: nowrap; }
+@media (min-width: 992px) and (max-width: 1399.98px) {
+    .barra-hospital .navbar-brand { font-size: 1.15rem; }
+    .barra-hospital .nav-link { font-size: 1rem; padding: .45rem .6rem !important; }
+}
+
+/* ---------- Simulación ---------- */
+.borde-resumen { border-left: .45rem solid var(--h-acento) !important; }
+.progress { height: 1.1rem; background: var(--h-primario-claro); }
+.barra-ocupacion { background: var(--h-acento); }
+.barra-ocupacion.alta { background: var(--h-rojo); }
+.js-plotly-plot, .plotly-graph-div { width: 100%; }
+
+/* ---------- Comparación de escenarios ---------- */
+.mensaje-triaje { border-left: .5rem solid var(--h-rojo) !important; }
+.mensaje-titulo { font-size: 1.75rem; font-weight: 800; color: var(--h-primario-oscuro); line-height: 1.25; }
+.cifra-roja { color: var(--h-rojo); white-space: nowrap; }
+.pastilla-efecto {
+    background: #fff;
+    border: 1px solid var(--h-borde);
+    border-radius: .65rem;
+    padding: .45rem .75rem;
+    font-size: .95rem;
+}
+.muestra-color { display: inline-block; width: .85rem; height: .85rem; border-radius: .2rem; vertical-align: -.05rem; margin-right: .3rem; }
+.tabla-escenarios { font-size: 1rem; }
+.tabla-escenarios th, .tabla-escenarios td { padding: .6rem .55rem; }
+.tabla-escenarios thead th { vertical-align: bottom; font-size: .9rem; line-height: 1.2; }
+.tabla-escenarios td { white-space: nowrap; }
+.tabla-escenarios td:first-child { white-space: normal; min-width: 11rem; }
+.tabla-escenarios .subencabezado th { padding-top: 0; border-top: 0; }
+.tabla-escenarios .subencabezado .etiqueta-triaje { font-size: .8rem; padding: .15rem .5rem; }
+.tabla-escenarios tr.fila-base td { background: var(--h-primario-claro); }
+
+/* ---------- Historial ---------- */
+.tabla-historial { font-size: 1rem; }
+.tabla-historial th, .tabla-historial td { padding: .6rem .55rem; }
+.tabla-historial thead th { vertical-align: bottom; font-size: .9rem; line-height: 1.2; }
+.tabla-historial td { white-space: nowrap; }
+.progreso-mini { height: .6rem; min-width: 4rem; }

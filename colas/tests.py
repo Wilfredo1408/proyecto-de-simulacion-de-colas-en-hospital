@@ -214,3 +214,322 @@ class FormatoTests(TestCase):
     def test_cambio_vs_base(self):
         self.assertEqual(cambio_vs_base(78.3), "78,3 % menos espera")
         self.assertEqual(cambio_vs_base(-12), "12,0 % más espera")    
+
+class PlantillaBaseTests(TestCase):
+    def test_menu_y_pie_en_todas_las_paginas(self):
+        for url in ["/", "/triaje/", "/historial/"]:
+            r = self.client.get(url)
+            self.assertContains(r, "bootstrap.min.css")
+            self.assertContains(r, "Proyecto Integrador · 8vo semestre · Universidad Salesiana de Bolivia")
+            self.assertContains(r, "Comparar escenarios")
+
+    def test_menu_marca_la_seccion_actual(self):
+        r = self.client.get("/triaje/")
+        self.assertContains(r, 'aria-current="page"', count=1)
+
+
+class TriajeInterfazTests(TestCase):
+    def test_grupos_incluyen_todos_los_sintomas_una_vez(self):
+        from .sistema_experto import SINTOMAS_CONOCIDOS
+        from .views import sintomas_agrupados
+        claves = [c for g in sintomas_agrupados() for c, _, _ in g["sintomas"]]
+        self.assertCountEqual(claves, SINTOMAS_CONOCIDOS)
+
+    def test_sintoma_de_combinacion_va_al_grupo_mas_urgente(self):
+        from .views import sintomas_agrupados
+        rojo = next(g for g in sintomas_agrupados() if g["prioridad"] == "rojo")
+        self.assertIn("rigidez_cuello", [c for c, _, _ in rojo["sintomas"]])
+
+    def test_triaje_conserva_lo_marcado(self):
+        r = self.client.post("/triaje/", {"sintomas": ["resfrio"], "edad": "70"})
+        self.assertRegex(r.content.decode(), r'value="resfrio"\s+id="s-resfrio"\s+checked')
+        self.assertContains(r, "Amarillo · urgencia")
+
+
+class GestionEnVivoTests(TestCase):
+    URL = "/gestion/"
+
+    def registrar(self, nombre="Ana Pérez", sintomas=("resfrio",), **extra):
+        datos = {"accion": "registrar", "nombre": nombre, "sintomas": list(sintomas), **extra}
+        return self.client.post(self.URL, datos)
+
+    def llamar(self, consultorio=1, especialidad=""):
+        return self.client.post(self.URL, {"accion": "llamar", "consultorio": str(consultorio),
+                                           "especialidad": especialidad}, follow=True)
+
+    def test_pagina_carga_con_indicadores(self):
+        r = self.client.get(self.URL)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "En espera")
+        self.assertContains(r, "No hay pacientes en espera")
+
+    def test_registrar_asigna_turno_y_muestra_decision(self):
+        r = self.registrar(sintomas=["dolor_pecho"], edad="50", cedula="123456")
+        self.assertRedirects(r, self.URL, fetch_redirect_response=False)
+        p = Paciente.objects.get()
+        self.assertEqual((p.turno, p.prioridad, p.especialidad), ("T-001", "rojo", "Cardiología"))
+        r = self.client.get(self.URL)
+        self.assertContains(r, "Último paciente registrado")
+        self.assertContains(r, "Turno T-001 asignado a Ana Pérez")
+        self.assertContains(r, p.explicacion)
+
+    def test_registrar_preferente(self):
+        self.registrar(preferente="on")
+        p = Paciente.objects.get()
+        self.assertTrue(p.preferente)
+        self.assertEqual(p.prioridad, "amarillo")
+
+    def test_registrar_sin_nombre_ni_sintomas_no_guarda(self):
+        r = self.registrar(nombre="  ", sintomas=[])
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Escribe el nombre del paciente")
+        self.assertContains(r, "Marca al menos un síntoma")
+        self.assertEqual(Paciente.objects.count(), 0)
+
+    def test_registrar_con_edad_invalida_conserva_lo_escrito(self):
+        r = self.registrar(edad="abc", sintomas=["resfrio"])
+        self.assertContains(r, "La edad debe ser un número entero")
+        self.assertContains(r, 'value="Ana Pérez"')
+        self.assertRegex(r.content.decode(), r'value="resfrio"\s+id="s-resfrio"\s+checked')
+        self.assertEqual(Paciente.objects.count(), 0)
+
+    def test_llamar_asigna_consultorio(self):
+        self.registrar()
+        r = self.llamar(consultorio=2)
+        p = Paciente.objects.get()
+        self.assertEqual((p.estado, p.consultorio), (Paciente.Estado.EN_ATENCION, 2))
+        self.assertContains(r, "pase al consultorio 2")
+
+    def test_no_llama_a_consultorio_ocupado(self):
+        self.registrar(nombre="Ana")
+        self.registrar(nombre="Luis")
+        self.llamar(consultorio=1)
+        r = self.llamar(consultorio=1)
+        self.assertContains(r, "El consultorio 1 está ocupado atendiendo a T-001 (Ana)")
+        luis = Paciente.objects.get(nombre="Luis")
+        self.assertEqual(luis.estado, Paciente.Estado.EN_ESPERA)
+        self.assertEqual(Paciente.objects.filter(estado=Paciente.Estado.EN_ATENCION).count(), 1)
+
+    def test_selector_marca_consultorios_ocupados_y_libres(self):
+        self.registrar()
+        self.llamar(consultorio=1)
+        html = self.client.get(self.URL).content.decode()
+        self.assertRegex(html, r'value="1"\s+disabled>\s+Consultorio 1 · ocupado \(T-001\)')
+        self.assertRegex(html, r'value="2"\s+selected>\s+Consultorio 2 · libre')
+
+    def test_llamar_sin_pacientes_avisa(self):
+        r = self.llamar()
+        self.assertContains(r, "No hay pacientes en espera.")
+
+    def test_llamar_por_especialidad(self):
+        self.registrar(nombre="Ana", sintomas=["resfrio"])
+        self.registrar(nombre="Luis", sintomas=["fractura_sospechada"])
+        self.llamar(consultorio=1, especialidad="Traumatología")
+        self.assertEqual(Paciente.objects.get(nombre="Luis").estado, Paciente.Estado.EN_ATENCION)
+        self.assertEqual(Paciente.objects.get(nombre="Ana").estado, Paciente.Estado.EN_ESPERA)
+
+    def test_llamar_consultorio_invalido(self):
+        self.registrar()
+        r = self.llamar(consultorio=99)
+        self.assertContains(r, "Elige un consultorio válido")
+        self.assertEqual(Paciente.objects.get().estado, Paciente.Estado.EN_ESPERA)
+
+    def test_finalizar_libera_el_consultorio(self):
+        self.registrar()
+        self.llamar(consultorio=1)
+        p = Paciente.objects.get()
+        r = self.client.post(self.URL, {"accion": "finalizar", "paciente_id": str(p.pk)}, follow=True)
+        p.refresh_from_db()
+        self.assertEqual(p.estado, Paciente.Estado.ATENDIDO)
+        self.assertContains(r, "El consultorio 1 quedó libre")
+        r = self.client.post(self.URL, {"accion": "finalizar", "paciente_id": str(p.pk)}, follow=True)
+        self.assertContains(r, "ya había terminado")
+
+    def test_cola_en_orden_del_motor_y_filtro(self):
+        self.registrar(nombre="Verde", sintomas=["resfrio"])
+        self.registrar(nombre="Rojo", sintomas=["dolor_pecho"])
+        html = self.client.get(self.URL).content.decode()
+        self.assertLess(html.index(">Rojo"), html.index(">Verde"))
+        r = self.client.get(self.URL, {"especialidad": "Cardiología"})
+        self.assertEqual([p.nombre for p in r.context["cola"]], ["Rojo"])
+
+    def test_formularios_evitan_doble_envio(self):
+        r = self.client.get(self.URL)
+        self.assertContains(r, "formularios.js")
+        self.assertContains(r, 'class="card una-vez" id="form-registrar"')
+        self.assertContains(r, 'class="una-vez" id="form-llamar"')
+
+
+class PlantillasTests(TestCase):
+    def test_no_hay_comentarios_de_varias_lineas(self):
+        """{# #} solo sirve en una línea; si ocupa varias, el texto se ve en la página."""
+        import re
+        from pathlib import Path
+        carpeta = Path(__file__).parent / "templates"
+        for archivo in carpeta.rglob("*.html"):
+            for numero, linea in enumerate(archivo.read_text(encoding="utf-8").splitlines(), 1):
+                for inicio in re.finditer(r"\{#", linea):
+                    self.assertIn("#}", linea[inicio.start():],
+                                  f"{archivo.name}:{numero} usa {{# #}} en varias líneas")
+
+    def test_paginas_con_resultado_no_muestran_comentarios(self):
+        r = self.client.post("/triaje/", {"sintomas": ["resfrio"]})
+        self.assertNotContains(r, "Recibe:")
+        self.client.post("/gestion/", {"accion": "registrar", "nombre": "Ana", "sintomas": ["resfrio"]})
+        r = self.client.get("/gestion/")
+        self.assertContains(r, "Último paciente registrado")
+        self.assertNotContains(r, "Recibe:")
+        self.assertNotContains(r, "{#")
+
+
+class EsperaCortaTests(TestCase):
+    def test_formatos(self):
+        from .templatetags.formato import espera_corta
+        self.assertEqual(espera_corta(4.6), "5 min")
+        self.assertEqual(espera_corta(60), "1 h")
+        self.assertEqual(espera_corta(123.3), "2 h 3 min")
+        self.assertEqual(espera_corta(None), "-")
+
+
+class GraficosTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.resultado = ejecutar_simulacion({"replicas": 2})
+
+    def test_graficos_generan_html_de_plotly(self):
+        from .graficos import (grafico_espera_por_etapa, grafico_espera_por_prioridad,
+                               grafico_evolucion_cola)
+        for funcion, id_div in [(grafico_espera_por_etapa, "grafico-etapas"),
+                                (grafico_espera_por_prioridad, "grafico-prioridad"),
+                                (grafico_evolucion_cola, "grafico-evolucion")]:
+            html = funcion(self.resultado)
+            self.assertIn(f'id="{id_div}"', html)
+            self.assertIn("Plotly.newPlot", html)
+            self.assertNotIn("<html", html)  # fragmento, sin plotly.js incluido
+
+    def test_prioridad_sin_pacientes_de_un_color(self):
+        from .graficos import grafico_espera_por_prioridad
+        html = grafico_espera_por_prioridad({"espera_consulta_por_prioridad": {"verde": 10.0}})
+        self.assertIn("Verde (consulta externa)", html)
+        self.assertNotIn("Rojo (emergencia)", html)
+
+    def test_evolucion_marca_las_horas_de_la_jornada(self):
+        from .graficos import grafico_evolucion_cola
+        html = grafico_evolucion_cola(self.resultado)
+        self.assertIn('"0 h"', html)
+        self.assertIn('"8 h"', html)
+
+
+class SimularInterfazTests(TestCase):
+    DATOS = {"tasa_llegada": "7", "num_medicos": "2", "num_ventanillas": "2",
+             "usar_triaje": "on", "replicas": "2"}
+
+    def test_resultados_con_tres_graficos(self):
+        r = self.client.post("/", self.DATOS)
+        for id_div in ("grafico-etapas", "grafico-prioridad", "grafico-evolucion"):
+            self.assertContains(r, f'id="{id_div}"')
+        self.assertContains(r, "/vendor/plotly.min.js")
+        self.assertContains(r, "Rango probable")
+
+    def test_sin_resultados_no_carga_plotly(self):
+        r = self.client.get("/")
+        self.assertNotContains(r, "plotly.min.js")
+        self.assertContains(r, "presiona <strong>Simular</strong>")
+
+    def test_error_conserva_el_formulario(self):
+        r = self.client.post("/", {**self.DATOS, "num_medicos": "99"})
+        self.assertContains(r, "Revisa los valores")
+        self.assertNotContains(r, "grafico-etapas")
+
+    def test_plotly_js_se_sirve_sin_internet(self):
+        r = self.client.get("/vendor/plotly.min.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/javascript")
+        self.assertIn(b"plotly", b"".join(r.streaming_content)[:2000].lower())
+
+    def test_valores_decimales_con_punto_en_los_campos(self):
+        """En español Django escribe 7,0, que los campos numéricos no aceptan."""
+        r = self.client.post("/", {**self.DATOS, "tasa_llegada": "7.5"})
+        self.assertContains(r, 'value="7.5"')
+        self.assertContains(r, 'min="0.1"')
+
+
+class CompararInterfazTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.comparacion = comparar_escenarios(config_extra={"replicas": 2})
+
+    def test_efecto_del_triaje_en_rojos(self):
+        from .graficos import efecto_triaje_en_rojos
+        efectos = efecto_triaje_en_rojos(self.comparacion)
+        self.assertEqual([e["titulo"] for e in efectos][:2], ["2 médicos", "3 médicos"])
+        for e in efectos:
+            self.assertLess(e["con"], e["sin"])  # el triaje baja la espera de los rojos
+            esperado = round((e["sin"] - e["con"]) / e["sin"] * 100)
+            self.assertEqual(e["baja_pct"], esperado)
+
+    def test_efecto_ignora_parejas_incompletas(self):
+        from .graficos import efecto_triaje_en_rojos
+        solo_base = {"base": self.comparacion["base"]}
+        self.assertEqual(efecto_triaje_en_rojos(solo_base), [])
+
+    def test_graficos_de_comparacion(self):
+        from .graficos import (grafico_espera_por_escenario, grafico_prioridad_por_escenario,
+                               grafico_triaje_rojos)
+        html = grafico_triaje_rojos(self.comparacion)
+        self.assertIn('id="grafico-triaje-rojos"', html)
+        self.assertIn("Sin triaje", html)
+        self.assertIn(r"\u2212", html)  # anotación "−79 %" (Plotly escapa el signo menos)
+        self.assertIn('id="grafico-escenarios"', grafico_espera_por_escenario(self.comparacion))
+        self.assertIn('id="grafico-prioridad-escenarios"',
+                      grafico_prioridad_por_escenario(self.comparacion))
+
+    def test_pagina_muestra_mensaje_graficos_y_tabla(self):
+        r = self.client.get("/comparar/")
+        self.assertContains(r, "El triaje reduce la espera de los pacientes rojos")
+        for id_div in ("grafico-triaje-rojos", "grafico-escenarios", "grafico-prioridad-escenarios"):
+            self.assertContains(r, f'id="{id_div}"')
+        self.assertContains(r, "/vendor/plotly.min.js")
+        self.assertContains(r, "Referencia")
+        self.assertContains(r, "No aplica*", count=2)  # los dos de demanda alta
+        self.assertEqual(len(r.context["filas"]), len(ESCENARIOS))
+
+
+class CambioCortoTests(TestCase):
+    def test_formatos(self):
+        from .templatetags.formato import cambio_corto
+        self.assertEqual(cambio_corto(78.3), "−78 %")
+        self.assertEqual(cambio_corto(-12), "+12 %")
+        self.assertEqual(cambio_corto(0.3), "≈ igual")
+        self.assertEqual(cambio_corto(None), "-")
+
+
+class HistorialInterfazTests(TestCase):
+    DATOS = {"tasa_llegada": "7", "num_medicos": "2", "num_ventanillas": "2", "replicas": "1"}
+
+    def test_historial_vacio_invita_a_simular(self):
+        r = self.client.get("/historial/")
+        self.assertContains(r, "Todavía no hay simulaciones guardadas")
+        self.assertContains(r, 'href="/"')
+
+    def test_historial_con_resumen_y_tabla(self):
+        self.client.post("/", {**self.DATOS, "usar_triaje": "on"})
+        self.client.post("/", {**self.DATOS, "num_medicos": "3"})
+        r = self.client.get("/historial/")
+        self.assertEqual(r.context["total"], 2)
+        self.assertEqual((r.context["con_triaje"], r.context["sin_triaje"]), (1, 1))
+        mejor = Simulacion.objects.order_by("espera_promedio").first()
+        self.assertEqual(r.context["menor_espera"], mejor)
+        self.assertEqual(mejor.num_medicos, 3)  # con 3 médicos se espera menos
+        self.assertContains(r, "Con triaje")
+        self.assertContains(r, "Sin triaje")
+        self.assertContains(r, "1 con triaje y 1 sin triaje")
+
+    def test_historial_muestra_solo_los_ultimos(self):
+        from .views import HISTORIAL_MAXIMO
+        resultado = ejecutar_simulacion({"replicas": 1})
+        for _ in range(HISTORIAL_MAXIMO + 2):
+            guardar_simulacion({}, resultado)
+        r = self.client.get("/historial/")
+        self.assertEqual(len(r.context["simulaciones"]), HISTORIAL_MAXIMO)
+        self.assertContains(r, f"Se muestran las últimas {HISTORIAL_MAXIMO} de {HISTORIAL_MAXIMO + 2}")

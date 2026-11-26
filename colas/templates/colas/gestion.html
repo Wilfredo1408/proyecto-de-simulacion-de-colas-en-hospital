@@ -1,0 +1,286 @@
+{% extends "colas/base.html" %}
+{% load formato %}
+{% block titulo %}Gestión en vivo{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-2">
+    <div>
+        <h1><i class="bi bi-people-fill me-2"></i>Gestión de la cola en vivo</h1>
+        <p>Registra a los pacientes que llegan, llama al siguiente a un consultorio libre y finaliza
+           cada atención. El sistema experto decide la urgencia y la especialidad de cada paciente.</p>
+    </div>
+    {% if auto_actualizar %}
+    <div class="form-check form-switch text-nowrap small text-secondary">
+        <input class="form-check-input" type="checkbox" id="auto-actualizar" checked>
+        <label class="form-check-label" for="auto-actualizar">
+            Actualizar cada 30 s · <span id="hora-actualizacion">{% now "H:i:s" %}</span></label>
+    </div>
+    {% endif %}
+</div>
+
+{# ---------- Indicadores ---------- #}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card indicador h-100"><div class="card-body">
+            <i class="bi bi-hourglass-split indicador-icono"></i>
+            <p class="indicador-titulo">En espera</p>
+            <p class="indicador-valor">{{ resumen.en_espera }}</p>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card indicador h-100"><div class="card-body">
+            <i class="bi bi-door-open indicador-icono"></i>
+            <p class="indicador-titulo">En consultorio</p>
+            <p class="indicador-valor">{{ resumen.en_atencion }}</p>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card indicador h-100"><div class="card-body">
+            <i class="bi bi-check2-circle indicador-icono"></i>
+            <p class="indicador-titulo">Atendidos</p>
+            <p class="indicador-valor">{{ resumen.atendidos }}</p>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card indicador h-100"><div class="card-body">
+            <i class="bi bi-stopwatch indicador-icono"></i>
+            <p class="indicador-titulo">Espera promedio real</p>
+            <p class="indicador-valor indicador-valor-texto" title="{{ resumen.espera_promedio_min|con_horas }}">{{ resumen.espera_promedio_min|espera_corta }}</p>
+            <p class="small text-secondary mb-0">Desde que llega hasta que lo llaman.</p>
+        </div></div>
+    </div>
+</div>
+
+{# ---------- Registro y resultado del sistema experto ---------- #}
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <form method="post" action="{% url 'gestion' %}" class="card una-vez" id="form-registrar">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="registrar">
+            <div class="card-header"><i class="bi bi-person-plus me-1"></i>Registrar paciente y expedir turno</div>
+            <div class="card-body">
+                {% if errores %}
+                <div class="alert alert-danger" role="alert">
+                    <p class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>No se pudo registrar al paciente:</p>
+                    <ul class="mb-0">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+                </div>
+                {% endif %}
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="nombre" class="form-label fw-semibold">Nombre completo</label>
+                        <input type="text" id="nombre" name="nombre" maxlength="120" required
+                               class="form-control form-control-lg" value="{{ form.nombre|default:'' }}">
+                    </div>
+                    <div class="col-7 col-md-3">
+                        <label for="cedula" class="form-label fw-semibold">Cédula</label>
+                        <input type="text" id="cedula" name="cedula" maxlength="20"
+                               class="form-control form-control-lg" value="{{ form.cedula|default:'' }}">
+                    </div>
+                    <div class="col-5 col-md-3">
+                        <label for="edad" class="form-label fw-semibold">Edad</label>
+                        <input type="number" id="edad" name="edad" min="0" max="120" placeholder="Años"
+                               class="form-control form-control-lg" value="{{ form.edad|default:'' }}">
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="preferente" name="preferente"
+                                   {% if form.preferente %}checked{% endif %}>
+                            <label class="form-check-label" for="preferente">
+                                Atención preferente <span class="text-secondary">(embarazo o discapacidad)</span></label>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="fw-semibold mb-1">Síntomas o motivo de consulta</p>
+                <p class="small text-secondary mb-2">La especialidad no se elige: la decide el sistema experto según los síntomas.</p>
+                {% include "colas/_sintomas.html" %}
+            </div>
+            <div class="card-footer bg-white border-0 pb-3 px-3">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="bi bi-ticket-perforated me-1"></i>Registrar y expedir turno</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        {% if ultimo %}
+        {% include "colas/_resultado_triaje.html" with r=ultimo titulo="Último paciente registrado" %}
+        {% else %}
+        <div class="card h-100">
+            <div class="card-body d-flex flex-column justify-content-center text-center text-secondary py-5">
+                <i class="bi bi-ticket-perforated display-4 mb-3" style="color:var(--h-acento)"></i>
+                <p class="mb-0">Registra un paciente y aquí verás su <strong>turno</strong>,
+                   su urgencia, la especialidad asignada y el motivo.</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{# ---------- Consultorios y cola ---------- #}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-megaphone me-1"></i>Llamar al siguiente paciente</div>
+            <div class="card-body">
+                <form method="post" class="una-vez" id="form-llamar">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="llamar">
+                    <div class="mb-3">
+                        <label for="consultorio" class="form-label fw-semibold">Consultorio</label>
+                        <select id="consultorio" name="consultorio" class="form-select form-select-lg">
+                            {% for c in consultorios %}
+                            <option value="{{ c.numero }}"
+                                {% if c.paciente %}disabled{% elif c.numero == primer_libre %}selected{% endif %}>
+                                Consultorio {{ c.numero }} · {% if c.paciente %}ocupado ({{ c.paciente.turno }}){% else %}libre{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="especialidad-llamar" class="form-label fw-semibold">Especialidad</label>
+                        <select id="especialidad-llamar" name="especialidad" class="form-select form-select-lg">
+                            <option value="">Cualquiera (el siguiente de toda la cola)</option>
+                            {% for e in especialidades %}
+                            <option value="{{ e }}" {% if e == filtro %}selected{% endif %}>{{ e }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% if primer_libre %}
+                    <button type="submit" class="btn btn-acento btn-lg w-100">
+                        <i class="bi bi-megaphone me-1"></i>Llamar al siguiente</button>
+                    {% else %}
+                    <button type="submit" class="btn btn-acento btn-lg w-100" disabled>
+                        <i class="bi bi-megaphone me-1"></i>Llamar al siguiente</button>
+                    <p class="small text-secondary mt-2 mb-0">
+                        <i class="bi bi-info-circle me-1"></i>Todos los consultorios están ocupados.
+                        Finaliza una atención para liberar uno.</p>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><i class="bi bi-door-open me-1"></i>Consultorios</div>
+            <ul class="list-group list-group-flush">
+                {% for c in consultorios %}
+                {% if c.paciente %}
+                <li class="list-group-item consultorio ocupado borde-{{ c.paciente.prioridad }}">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <div>
+                            <p class="mb-0 fw-semibold">Consultorio {{ c.numero }}
+                                <span class="badge text-bg-secondary ms-1">Ocupado</span></p>
+                            <p class="mb-0"><span class="fw-bold">{{ c.paciente.turno }}</span> · {{ c.paciente.nombre }}</p>
+                            <p class="small text-secondary mb-0">{{ c.paciente.especialidad }} ·
+                                en consulta hace {{ c.paciente.minutos_atencion|espera_corta }}</p>
+                        </div>
+                        <form method="post" class="una-vez">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="finalizar">
+                            <input type="hidden" name="paciente_id" value="{{ c.paciente.pk }}">
+                            <button type="submit" class="btn btn-outline-success">
+                                <i class="bi bi-check2-circle me-1"></i>Finalizar</button>
+                        </form>
+                    </div>
+                </li>
+                {% else %}
+                <li class="list-group-item consultorio libre">
+                    <p class="mb-0 fw-semibold">Consultorio {{ c.numero }}
+                        <span class="badge text-bg-success ms-1">Libre</span></p>
+                </li>
+                {% endif %}
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-list-ol me-1"></i>Cola de espera
+                    <span class="badge rounded-pill text-bg-primary ms-1">{{ cola|length }}</span></span>
+                <form method="get" class="d-flex align-items-center gap-2">
+                    <label for="filtro" class="small text-secondary text-nowrap">Ver</label>
+                    <select id="filtro" name="especialidad" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Todas las especialidades</option>
+                        {% for e in especialidades %}
+                        <option value="{{ e }}" {% if e == filtro %}selected{% endif %}>{{ e }}</option>
+                        {% endfor %}
+                    </select>
+                    <noscript><button type="submit" class="btn btn-sm btn-outline-primary">Ver</button></noscript>
+                </form>
+            </div>
+            {% if cola %}
+            <div class="table-responsive">
+                <table class="table align-middle tabla-cola">
+                    <thead>
+                        <tr><th>#</th><th>Turno</th><th>Paciente</th><th>Urgencia</th><th>Especialidad</th><th>Esperando</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for p in cola %}
+                        <tr {% if forloop.first %}class="siguiente"{% endif %}>
+                            <td class="text-secondary">{{ forloop.counter }}</td>
+                            <td class="fw-bold text-nowrap">{{ p.turno }}
+                                {% if forloop.first %}<span class="badge text-bg-primary d-block mt-1">Siguiente</span>{% endif %}</td>
+                            <td>{{ p.nombre }}
+                                <span class="d-block small text-secondary">
+                                    {% if p.edad is not None %}{{ p.edad }} años{% endif %}
+                                    {% if p.preferente %}<span class="badge text-bg-info" title="Embarazo o discapacidad"><i class="bi bi-person-wheelchair me-1"></i>Preferente</span>{% endif %}
+                                </span></td>
+                            <td><span class="etiqueta-triaje triaje-{{ p.prioridad }}" title="{{ p.get_prioridad_display }}">{{ p.prioridad|capfirst }}</span></td>
+                            <td>{{ p.especialidad }}</td>
+                            <td class="text-nowrap" title="{{ p.minutos_espera|con_horas }}">{{ p.minutos_espera|espera_corta }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="card-body text-center text-secondary py-5">
+                <i class="bi bi-emoji-smile display-5 d-block mb-2" style="color:var(--h-acento)"></i>
+                {% if filtro %}No hay pacientes de {{ filtro }} en espera.{% else %}No hay pacientes en espera.{% endif %}
+            </div>
+            {% endif %}
+            <div class="card-footer bg-white small text-secondary">
+                Orden de atención: primero los rojos, luego amarillos y verdes; en cada color, primero los
+                preferentes y después por orden de llegada.
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "colas/glosario.html" %}
+{% endblock %}
+
+{% block extra_js %}
+{% if auto_actualizar %}
+<script>
+// Recarga la página cada 30 s para ver lo que registran otras ventanillas,
+// salvo que se esté llenando el formulario o enviando algo.
+(function () {
+    const CLAVE = "gestion-auto-actualizar";
+    const interruptor = document.getElementById("auto-actualizar");
+    try { interruptor.checked = localStorage.getItem(CLAVE) !== "no"; } catch (e) {}
+    interruptor.addEventListener("change", function () {
+        try { localStorage.setItem(CLAVE, interruptor.checked ? "si" : "no"); } catch (e) {}
+    });
+
+    function formularioEnUso() {
+        const registro = document.getElementById("form-registrar");
+        const hayDatos = ["nombre", "cedula", "edad"].some(function (id) {
+            return document.getElementById(id).value.trim() !== "";
+        }) || registro.querySelector('input[type="checkbox"]:checked');
+        const activo = document.activeElement;
+        const escribiendo = activo && activo.closest("form") && activo.matches("input, select, textarea");
+        const enviando = document.querySelector('form[data-enviando="1"]');
+        return hayDatos || escribiendo || enviando;
+    }
+
+    setInterval(function () {
+        if (interruptor.checked && !formularioEnUso()) {
+            window.location.reload();
+        }
+    }, 30000);
+})();
+</script>
+{% endif %}
+{% endblock %}
