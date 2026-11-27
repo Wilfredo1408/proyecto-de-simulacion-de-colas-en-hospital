@@ -8,6 +8,8 @@ from .servicios import (atender_siguiente, cola_de_espera, finalizar_atencion,
 from .simulacion import ejecutar_simulacion
 from .sistema_experto import clasificar
 from .templatetags.formato import cambio_vs_base, con_horas
+from .parametros import DISTRIBUCION_PRIORIDAD, FACTOR_CONSULTA
+from .sistema_experto import entrevistar
 
 class SistemaExpertoTests(TestCase):
     def test_emergencia_respiratoria(self):
@@ -533,3 +535,81 @@ class HistorialInterfazTests(TestCase):
         r = self.client.get("/historial/")
         self.assertEqual(len(r.context["simulaciones"]), HISTORIAL_MAXIMO)
         self.assertContains(r, f"Se muestran las últimas {HISTORIAL_MAXIMO} de {HISTORIAL_MAXIMO + 2}")
+
+
+class ReglasConContextoTests(TestCase):
+    def test_hipertension_sube_dolor_de_cabeza_a_rojo(self):
+        self.assertEqual(clasificar(["dolor_cabeza_intenso"])["prioridad"], "amarillo")
+        r = clasificar(["dolor_cabeza_intenso"], contexto={"antecedentes": ["hipertension"]})
+        self.assertEqual(r["prioridad"], "rojo")
+        self.assertIn("R30", r["reglas"])
+
+    def test_evolucion_prolongada_sube_el_resfrio(self):
+        self.assertEqual(clasificar(["resfrio"], contexto={"dias_evolucion": 4})["prioridad"], "amarillo")
+        self.assertEqual(clasificar(["resfrio"], contexto={"dias_evolucion": 2})["prioridad"], "verde")
+
+    def test_antecedente_sin_sintoma_no_cambia_nada(self):
+        r = clasificar(["resfrio"], contexto={"antecedentes": ["diabetes"]})
+        self.assertEqual(r["prioridad"], "verde")
+
+    def test_sin_contexto_todo_sigue_igual(self):
+        self.assertEqual(clasificar(["fiebre_alta"])["prioridad"], "amarillo")
+
+    def test_odontologia(self):
+        r = clasificar(["inflamacion_facial"])
+        self.assertEqual((r["prioridad"], r["especialidad"]), ("amarillo", "Odontología"))
+
+
+def _entrevista_completa(real, motivo=(), edad=None):
+    """Simula a un paciente que responde según los hechos reales."""
+    respuestas = {h: True for h in motivo}
+    for _ in range(100):
+        paso = entrevistar(respuestas, edad)
+        if paso["terminada"]:
+            return paso, respuestas
+        hecho = paso["pregunta"]["hecho"]
+        respuestas[hecho] = hecho in real
+    raise AssertionError("la entrevista no terminó")
+
+
+class EntrevistaGuiadaTests(TestCase):
+    def test_empieza_descartando_senales_de_alarma(self):
+        paso = entrevistar({})
+        self.assertFalse(paso["terminada"])
+        self.assertEqual(paso["pregunta"]["hecho"], "dificultad_respiratoria")
+
+    def test_detecta_una_emergencia(self):
+        paso, _ = _entrevista_completa({"dolor_pecho"})
+        self.assertEqual(paso["resultado"]["prioridad"], "rojo")
+        self.assertEqual(paso["resultado"]["especialidad"], "Cardiología")
+
+    def test_coincide_con_clasificar(self):
+        for real in ({"dolor_pecho"}, {"resfrio"}, {"fiebre_alta", "vomitos_persistentes"}):
+            paso, _ = _entrevista_completa(real, motivo=real)
+            self.assertEqual(paso["resultado"]["prioridad"],
+                             clasificar(list(real))["prioridad"])
+
+    def test_usa_el_contexto(self):
+        paso, _ = _entrevista_completa({"resfrio", "evolucion_mas_3_dias"}, motivo=["resfrio"])
+        self.assertEqual(paso["resultado"]["prioridad"], "amarillo")
+        self.assertIn("R33", paso["resultado"]["reglas"])
+
+    def test_el_motivo_de_consulta_reduce_las_preguntas(self):
+        _, sin = _entrevista_completa({"resfrio"})
+        _, con = _entrevista_completa({"resfrio"}, motivo=["resfrio"])
+        self.assertLess(len(con), len(sin))
+
+
+class TiempoConsultaPorCasoTests(TestCase):
+    def test_el_promedio_general_se_mantiene(self):
+        promedio = sum(DISTRIBUCION_PRIORIDAD[c] * FACTOR_CONSULTA[c] for c in DISTRIBUCION_PRIORIDAD)
+        self.assertAlmostEqual(promedio, 1.0, places=6)
+
+    def test_se_puede_desactivar(self):
+        r = ejecutar_simulacion({"tiempo_consulta_por_caso": False})
+        self.assertGreater(r["atendidos"], 0)
+
+    def test_registrar_paciente_con_contexto(self):
+        p = registrar_paciente("Ana", 50, ["dolor_cabeza_intenso"],
+                               contexto={"antecedentes": ["hipertension"]})
+        self.assertEqual(p.prioridad, "rojo")
