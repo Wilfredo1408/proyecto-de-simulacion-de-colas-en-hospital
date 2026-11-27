@@ -1,7 +1,7 @@
 """
 Parámetros y supuestos de la simulación.
 
-Hospital genérico de segundo nivel (pacientes asegurados).
+Hospital de segundo nivel.
 Todos los valores son SUPUESTOS INICIALES, no datos reales.
 Si se consiguen datos del hospital, se cambian solo aquí.
 Todos los tiempos están en minutos.
@@ -15,7 +15,8 @@ PARAMETROS = {
     # --- Tiempo promedio de servicio por etapa (distribución exponencial) ---
     "tiempo_registro": 3,
     "tiempo_admision": 5,
-    "tiempo_consulta": 15,
+    "tiempo_consulta": 15,            # promedio general de la consulta
+    "tiempo_consulta_por_caso": True, # ajusta el tiempo según la urgencia del caso
 
     # --- Recursos ---
     "num_ventanillas": 2,         # sirven para registro y admisión
@@ -35,6 +36,10 @@ DISTRIBUCION_PRIORIDAD = {
     "amarillo": 0.30,   # urgencia
     "verde": 0.60,      # consulta externa
 }
+# Ajuste del tiempo de consulta según la urgencia. Multiplica a "tiempo_consulta".
+# Con la distribución de urgencia de arriba el promedio general se mantiene en
+# 15 min (0,1 x 1,6 + 0,3 x 1,2 + 0,6 x 0,8 = 1,0), así que la carga de los medicos casi no cambia; lo que cambia es que cada caso dura lo que corresponde.
+FACTOR_CONSULTA = {"rojo": 1.6, "amarillo": 1.2, "verde": 0.8}
 
 # Rangos válidos (mínimo, máximo) para validar la configuración.
 LIMITES = {
