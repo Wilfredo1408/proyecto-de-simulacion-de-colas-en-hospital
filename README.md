@@ -9,7 +9,7 @@ Aplicación web que modela la atención de pacientes asegurados en un hospital g
 - **Simulación de colas:** modelo de eventos discretos que reproduce una jornada del hospital, mide los tiempos de espera y compara escenarios (con y sin triaje, distinto número de médicos, distinta demanda).
 - **Gestión de la cola de pacientes:** expedición de turnos, clasificación por urgencia, asignación a consultorios y registro de los tiempos de atención.
 
-La inteligencia artificial es un **sistema experto basado en reglas** que realiza el triaje: asigna a cada paciente una prioridad (rojo, amarillo o verde) y una especialidad, y explica el motivo de su decisión.
+La inteligencia artificial es un **sistema experto basado en reglas** que realiza el triaje: asigna a cada paciente una prioridad (rojo, amarillo o verde) y una especialidad, considera sus antecedentes y la evolución de los síntomas, y explica el motivo de su decisión. Puede razonar hacia adelante, a partir de los datos del paciente, o hacia atrás, mediante una entrevista guiada de preguntas de sí o no.
 
 ## Tecnologías
 
@@ -82,22 +82,35 @@ El panel está disponible en `http://127.0.0.1:8000/admin/`.
 
 ### Sistema experto (`sistema_experto.py`)
 
-Base de 25 reglas con encadenamiento hacia adelante. Se activan todas las reglas cuyas condiciones se cumplen y se elige la de mayor prioridad; en caso de empate, la más específica. Ajustes adicionales:
+Base de 35 reglas que se usa con dos formas de razonamiento.
+
+**Encadenamiento hacia adelante (`clasificar`).** Se activan todas las reglas cuyas condiciones se cumplen y se elige la de mayor prioridad; en caso de empate, la más específica. Algunas reglas exigen contexto además de síntomas: antecedentes (embarazo, hipertensión, diabetes, asma, defensas bajas) o una evolución de más de 3 días. Por ejemplo, el dolor de cabeza intenso es amarillo, pero con hipertensión pasa a rojo. Ajustes adicionales:
 
 - Los pacientes de 12 años o menos, sin emergencia, se derivan a Pediatría.
 - Los pacientes de 65 años o más, o con atención preferente (embarazo o discapacidad), pasan de prioridad verde a amarilla.
 - Los síntomas no reconocidos se informan en el resultado.
 
 ```python
-clasificar(["dolor_pecho"], edad=40, preferente=False)
+clasificar(["dolor_cabeza_intenso"], edad=55, preferente=False,
+           contexto={"antecedentes": ["hipertension"], "dias_evolucion": 2})
 # {"prioridad", "especialidad", "explicacion", "reglas", "sintomas_desconocidos"}
 ```
 
-`SINTOMAS_ETIQUETAS` contiene los síntomas válidos con su texto legible.
+**Encadenamiento hacia atrás (`entrevistar`).** Parte de una hipótesis (rojo, amarillo o verde) y pregunta solo lo necesario para confirmarla o descartarla. No guarda estado: recibe lo respondido hasta el momento y devuelve la siguiente pregunta o el resultado final.
+
+```python
+entrevistar({"resfrio": True}, edad=30)
+# {"terminada": False, "pregunta": {"hecho": "dificultad_respiratoria", "texto": "¿Presenta dificultad respiratoria?"}}
+# Al terminar: {"terminada": True, "resultado": <igual que clasificar>, "hechos_conocidos": n}
+```
+
+Primero se descartan las señales de alarma (rojo). Con un motivo de consulta ya marcado, la entrevista hace entre 10 y 12 preguntas; sin él, pregunta por todo (hasta unas 30). El resultado final lo calcula `clasificar` con los hechos confirmados, por lo que ambos métodos son coherentes.
+
+Constantes para formularios: `SINTOMAS_ETIQUETAS` (síntomas válidos con su texto legible) y `ANTECEDENTES_ETIQUETAS` (antecedentes válidos). Especialidades que asigna: Emergencias, Cardiología, Medicina General, Traumatología, Ginecología, Odontología y Pediatría.
 
 ### Simulación (`simulacion.py`)
 
-Modelo de eventos discretos con las etapas de llegada, registro, admisión y consulta médica. Las llegadas siguen un proceso de Poisson y los tiempos de servicio una distribución exponencial. Las ventanillas atienden el registro y la admisión; los médicos atienden la consulta mediante una cola de prioridad que utiliza el resultado del triaje cuando está activado.
+Modelo de eventos discretos con las etapas de llegada, registro, admisión y consulta médica. Las llegadas siguen un proceso de Poisson y los tiempos de servicio una distribución exponencial. Las ventanillas atienden el registro y la admisión; los médicos atienden la consulta mediante una cola de prioridad que utiliza el resultado del triaje cuando está activado. La duración de la consulta depende de la urgencia del caso: `tiempo_consulta` es el promedio general y `FACTOR_CONSULTA` lo ajusta (rojo 1,6; amarillo 1,2; verde 0,8), de modo que el promedio global se mantiene. Esto puede desactivarse con `tiempo_consulta_por_caso=False`.
 
 ```python
 ejecutar_simulacion({"num_medicos": 3, "usar_triaje": True, "replicas": 10})
@@ -113,7 +126,7 @@ Resultado: `espera_promedio`, `espera_maxima`, `percentil_90`, `atendidos`, `esp
 
 | Función | Descripción |
 |---|---|
-| `registrar_paciente(nombre, edad, sintomas, cedula, preferente)` | Clasifica al paciente, le asigna turno (T-001, T-002...) y lo agrega a la cola |
+| `registrar_paciente(nombre, edad, sintomas, cedula, preferente, contexto)` | Clasifica al paciente, le asigna turno (T-001, T-002...) y lo agrega a la cola |
 | `cola_de_espera(especialidad=None)` | Pacientes en espera: rojos primero, luego preferentes y luego por llegada |
 | `pacientes_en_atencion()` | Pacientes atendidos actualmente en un consultorio |
 | `atender_siguiente(consultorio, especialidad=None)` | Llama al primero de la cola y lo asigna a un consultorio |
@@ -151,15 +164,15 @@ Los valores de la simulación se definen en `colas/parametros.py`. Se asume un h
 
 | Componente | Estado |
 |---|---|
-| Sistema experto de triaje | Completado |
-| Simulación y escenarios | Completado |
+| Sistema experto (35 reglas, contexto, entrevista guiada, Odontología) | Completado |
+| Simulación y escenarios (tiempos de consulta según el caso) | Completado |
 | Base de datos y funciones de gestión de la cola | Completado |
-| Pruebas automáticas (78) | Completado |
-| Interfaz de usuario | Completado |
-| Página de gestión en vivo | Completado |
-| Gráficos | Completado |
-| Odontología en el sistema experto | Pendiente |
-| Pruebas con distintos parámetros, informe y presentación | Pendiente |
+| Pruebas automáticas (91) | Completado |
+| Interfaz: simulación, comparación, historial, gestión en vivo y gráficos | Completado |
+| Interfaz: contexto del paciente y entrevista guiada | Pendiente |
+| Pruebas con distintos parámetros | Pendiente |
+| Despliegue en un servidor | Pendiente |
+| Informe y presentación | Pendiente |
 
 El detalle de las tareas pendientes se encuentra en [CONTEXTO.md](CONTEXTO.md).
 
