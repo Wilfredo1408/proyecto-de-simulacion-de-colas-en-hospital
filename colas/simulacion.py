@@ -20,10 +20,10 @@ from statistics import mean, stdev
 import simpy
 
 try:  # cuando se usa desde Django
-    from .parametros import PARAMETROS, DISTRIBUCION_PRIORIDAD, LIMITES
+    from .parametros import PARAMETROS, DISTRIBUCION_PRIORIDAD, LIMITES, FACTOR_CONSULTA
     from .sistema_experto import clasificar, REGLAS
 except ImportError:  # cuando se ejecuta directo: python colas/simulacion.py
-    from parametros import PARAMETROS, DISTRIBUCION_PRIORIDAD, LIMITES
+    from parametros import PARAMETROS, DISTRIBUCION_PRIORIDAD, LIMITES, FACTOR_CONSULTA
     from sistema_experto import clasificar, REGLAS
 
 # En SimPy un número menor significa mayor prioridad.
@@ -51,20 +51,25 @@ def _generar_paciente(rng, cfg):
 
     Los tiempos se sortean al llegar para que, con la misma semilla, los
     escenarios se comparen con los mismos pacientes (comparación justa).
+    El tiempo de consulta depende de la urgencia del caso: "tiempo_consulta"
+    es el promedio general y FACTOR_CONSULTA lo ajusta por color.
     """
     color = rng.choices(list(DISTRIBUCION_PRIORIDAD),
                         weights=list(DISTRIBUCION_PRIORIDAD.values()))[0]
-    regla = rng.choice([r for r in REGLAS if r["prioridad"] == color])
+    # Solo reglas sin contexto: la simulación no genera antecedentes.
+    regla = rng.choice([r for r in REGLAS
+                        if r["prioridad"] == color and not r.get("ctx")])
     sintomas = list(regla["si"])
     es_nino = rng.random() < cfg["proporcion_pediatrica"]
     edad = rng.randint(1, 12) if es_nino else rng.randint(13, 85)
 
     triaje = clasificar(sintomas, edad)
+    factor = FACTOR_CONSULTA[triaje["prioridad"]] if cfg["tiempo_consulta_por_caso"] else 1.0
     return {
         "prioridad": triaje["prioridad"],
         "t_registro": rng.expovariate(1 / cfg["tiempo_registro"]),
         "t_admision": rng.expovariate(1 / cfg["tiempo_admision"]),
-        "t_consulta": rng.expovariate(1 / cfg["tiempo_consulta"]),
+        "t_consulta": rng.expovariate(1 / (cfg["tiempo_consulta"] * factor)),
     }
 
 

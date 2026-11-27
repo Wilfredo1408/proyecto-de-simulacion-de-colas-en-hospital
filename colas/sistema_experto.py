@@ -225,7 +225,6 @@ def clasificar(sintomas: list, edad: int | None = None, preferente: bool = False
         }
 
     # Resolución de conflictos: mayor prioridad y, si empatan, más específica
-    # (la que exige más síntomas y contexto).
     mejor = max(activadas, key=lambda r: (ORDEN_PRIORIDAD[r["prioridad"]],
                                           len(r["si"]) + len(r.get("ctx", ()))))
 
