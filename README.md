@@ -19,10 +19,6 @@ La inteligencia artificial es un **sistema experto basado en reglas** que realiz
 | Framework web | Django |
 | Simulación | SimPy |
 | Base de datos | SQLite |
-| Interfaz | Bootstrap 5.3 y Bootstrap Icons (incluidos en el proyecto) |
-| Gráficos | Plotly |
-
-La interfaz funciona sin conexión a internet: Bootstrap está en `colas/static/vendor/` y Plotly.js se sirve desde el paquete `plotly` instalado.
 
 ## Instalación
 
@@ -64,12 +60,9 @@ El panel está disponible en `http://127.0.0.1:8000/admin/`.
 │   ├── escenarios.py        Escenarios predefinidos y comparación
 │   ├── models.py            Modelos Simulacion y Paciente
 │   ├── servicios.py         Gestión de la cola y persistencia
-│   ├── graficos.py          Gráficos de Plotly a partir de los resultados
 │   ├── views.py, urls.py    Vistas y rutas
-│   ├── templates/colas/     Plantillas HTML (base.html y una por página)
-│   ├── static/colas/        Estilos (estilos.css) y JavaScript (formularios.js)
-│   ├── static/vendor/       Bootstrap y Bootstrap Icons
-│   ├── templatetags/        Filtros de formato (minutos, horas y porcentajes)
+│   ├── templates/colas/     Plantillas HTML
+│   ├── templatetags/        Filtros de formato (minutos y horas)
 │   ├── admin.py             Modelos en el panel de administración
 │   └── tests.py             Pruebas automáticas
 ├── manage.py
@@ -124,24 +117,17 @@ Resultado: `espera_promedio`, `espera_maxima`, `percentil_90`, `atendidos`, `esp
 
 Estados de un paciente: en espera, en atención y atendido.
 
-### Gráficos (`graficos.py`)
+## Páginas de prueba
 
-Arma figuras de Plotly a partir de los resultados, sin calcular nada del modelo: espera por etapa, espera por prioridad y evolución de la fila (simulación), y para la comparación, la espera de los pacientes rojos sin y con triaje, la espera promedio por escenario y la espera por color en cada escenario. `efecto_triaje_en_rojos(comparacion)` devuelve cuánto baja la espera de los rojos en cada pareja de escenarios.
-
-## Páginas
-
-Todas comparten la plantilla `base.html`: menú con todas las secciones, colores de hospital y letra grande pensada para el proyector.
+Las páginas incluidas verifican el funcionamiento del núcleo y no constituyen la interfaz definitiva.
 
 | Ruta | Función |
 |---|---|
-| `/gestion/` | Gestión de la cola en vivo: registrar pacientes y expedir turnos, cola de espera, llamar al siguiente a un consultorio libre, finalizar la atención e indicadores |
+| `/` | Simulación de una jornada con parámetros configurables |
+| `/comparar/` | Comparación de los seis escenarios |
 | `/triaje/` | Clasificación de un paciente a partir de sus síntomas |
-| `/` | Simulación de una jornada con parámetros configurables, indicadores y gráficos |
-| `/comparar/` | Comparación de los seis escenarios, con el efecto del triaje en los pacientes rojos destacado |
-| `/historial/` | Simulaciones guardadas, con resumen |
+| `/historial/` | Simulaciones guardadas |
 | `/admin/` | Panel de administración de Django |
-
-En la gestión en vivo, la especialidad no se elige: la decide el sistema experto según los síntomas. Un consultorio que ya atiende a un paciente no puede recibir a otro hasta que se finalice esa atención. Los botones de los formularios se desactivan y muestran "Procesando..." al enviarse, para evitar registros duplicados.
 
 ## Parámetros y supuestos
 
@@ -154,12 +140,10 @@ Los valores de la simulación se definen en `colas/parametros.py`. Se asume un h
 | Sistema experto de triaje | Completado |
 | Simulación y escenarios | Completado |
 | Base de datos y funciones de gestión de la cola | Completado |
-| Pruebas automáticas (78) | Completado |
-| Interfaz de usuario | Completado |
-| Página de gestión en vivo | Completado |
-| Gráficos | Completado |
-| Odontología en el sistema experto | Pendiente |
-| Pruebas con distintos parámetros, informe y presentación | Pendiente |
+| Pruebas automáticas | Completado |
+| Interfaz de usuario | En desarrollo |
+| Página de gestión en vivo | En desarrollo |
+| Gráficos | En desarrollo |
 
 El detalle de las tareas pendientes se encuentra en [CONTEXTO.md](CONTEXTO.md).
 

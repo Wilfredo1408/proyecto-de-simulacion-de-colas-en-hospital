@@ -22,31 +22,6 @@ def con_horas(valor):
 
 
 @register.filter
-def espera_corta(valor):
-    """Versión compacta para tablas: 4.6 -> '5 min'; 123.3 -> '2 h 3 min'."""
-    try:
-        minutos_totales = round(float(valor))
-    except (TypeError, ValueError):
-        return "-"
-    if minutos_totales < 60:
-        return f"{minutos_totales} min"
-    horas, minutos = divmod(minutos_totales, 60)
-    return f"{horas} h" + (f" {minutos} min" if minutos else "")
-
-
-@register.filter
-def cambio_corto(valor):
-    """Versión compacta para tablas: 78.3 -> '−78 %'; -12 -> '+12 %'; 0.3 -> '≈ igual'."""
-    try:
-        valor = float(valor)
-    except (TypeError, ValueError):
-        return "-"
-    if abs(valor) < 1:
-        return "≈ igual"
-    return f"−{round(valor)} %" if valor > 0 else f"+{round(abs(valor))} %"
-
-
-@register.filter
 def cambio_vs_base(valor):
     """78.3 -> '78,3 % menos espera'; -12 -> '12,0 % más espera'."""
     try:

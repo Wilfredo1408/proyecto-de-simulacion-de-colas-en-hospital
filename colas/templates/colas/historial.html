@@ -2,114 +2,32 @@
 {% load formato %}
 {% block titulo %}Historial{% endblock %}
 {% block contenido %}
-<div class="encabezado-pagina d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
-    <div>
-        <h1><i class="bi bi-clock-history me-2"></i>Historial de simulaciones</h1>
-        <p>Cada vez que se simula un día, el resultado se guarda aquí con los valores que se usaron.</p>
-    </div>
-    <a href="{% url 'simular' %}" class="btn btn-primary btn-lg text-nowrap">
-        <i class="bi bi-plus-lg me-1"></i>Nueva simulación</a>
-</div>
-
+<h2>Historial de simulaciones</h2>
+<p>Las últimas 50 simulaciones ejecutadas, con los valores que se usaron en cada una.</p>
 {% if simulaciones %}
-{# ---------- Resumen ---------- #}
-<div class="row g-3 mb-4">
-    <div class="col-sm-6 col-lg-4">
-        <div class="card indicador h-100"><div class="card-body">
-            <i class="bi bi-collection indicador-icono"></i>
-            <p class="indicador-titulo">Simulaciones guardadas</p>
-            <p class="indicador-valor">{{ total }}</p>
-            <p class="small text-secondary mb-0">{{ con_triaje }} con triaje y {{ sin_triaje }} sin triaje.</p>
-        </div></div>
-    </div>
-    <div class="col-sm-6 col-lg-4">
-        <div class="card indicador h-100"><div class="card-body">
-            <i class="bi bi-trophy indicador-icono"></i>
-            <p class="indicador-titulo">Menor espera promedio</p>
-            <p class="indicador-valor indicador-valor-texto" title="{{ menor_espera.espera_promedio|con_horas }}">{{ menor_espera.espera_promedio|espera_corta }}</p>
-            <p class="small text-secondary mb-0">{{ menor_espera.tasa_llegada|floatformat:"-1" }} pacientes/h, {{ menor_espera.num_medicos }} médicos,
-                {{ menor_espera.num_ventanillas }} ventanillas, {% if menor_espera.usar_triaje %}con{% else %}sin{% endif %} triaje.</p>
-        </div></div>
-    </div>
-    <div class="col-sm-12 col-lg-4">
-        <div class="card indicador h-100"><div class="card-body">
-            <i class="bi bi-calendar-check indicador-icono"></i>
-            <p class="indicador-titulo">Última simulación</p>
-            <p class="indicador-valor indicador-valor-texto">{{ simulaciones.0.creada|date:"d/m/Y" }}</p>
-            <p class="small text-secondary mb-0">a las {{ simulaciones.0.creada|date:"H:i" }}</p>
-        </div></div>
-    </div>
-</div>
-
-{# ---------- Tabla ---------- #}
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-table me-1"></i>Simulaciones</span>
-        {% if total > maximo %}<span class="small text-secondary fw-normal">Se muestran las últimas {{ maximo }} de {{ total }}.</span>{% endif %}
-    </div>
-    <div class="table-responsive">
-        <table class="table align-middle tabla-historial mb-0">
-            <thead>
-                <tr>
-                    <th>Fecha</th>
-                    <th>Pacientes por hora</th>
-                    <th>Médicos</th>
-                    <th>Ventanillas</th>
-                    <th>Triaje</th>
-                    <th>Repeticiones</th>
-                    <th>Atendidos</th>
-                    <th>Espera promedio</th>
-                    <th>Espera más larga</th>
-                    <th>Ocupación de médicos</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for s in simulaciones %}
-                <tr>
-                    <td>
-                        <span class="fw-semibold">{{ s.creada|date:"d/m/Y" }}</span>
-                        <span class="small text-secondary">{{ s.creada|date:"H:i" }}</span>
-                        {% if s.escenario %}<span class="d-block small text-secondary">{{ s.escenario }}</span>{% endif %}
-                    </td>
-                    <td>{{ s.tasa_llegada|floatformat:"-1" }}</td>
-                    <td>{{ s.num_medicos }}</td>
-                    <td>{{ s.num_ventanillas }}</td>
-                    <td>{% if s.usar_triaje %}<span class="badge text-bg-success">Con triaje</span>
-                        {% else %}<span class="badge text-bg-secondary">Sin triaje</span>{% endif %}</td>
-                    <td>{{ s.replicas }}</td>
-                    <td>{{ s.atendidos }}</td>
-                    <td class="fw-semibold" title="{{ s.espera_promedio|con_horas }}">{{ s.espera_promedio|espera_corta }}</td>
-                    <td title="{{ s.espera_maxima|con_horas }}">{{ s.espera_maxima|espera_corta }}</td>
-                    <td>
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="progress flex-grow-1 progreso-mini" role="progressbar"
-                                 aria-label="Ocupación de médicos" aria-valuenow="{{ s.utilizacion_medicos|stringformat:'f' }}"
-                                 aria-valuemin="0" aria-valuemax="100">
-                                <div class="progress-bar barra-ocupacion {% if s.utilizacion_medicos >= 85 %}alta{% endif %}"
-                                     style="width: {{ s.utilizacion_medicos|stringformat:'f' }}%"></div>
-                            </div>
-                            <span class="text-nowrap">{{ s.utilizacion_medicos|floatformat:0 }} %</span>
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    <div class="card-footer bg-white small text-secondary">
-        La barra de ocupación se pone roja desde el 85 %: con los médicos tan ocupados se forman filas largas.
-        Pasa el mouse sobre un tiempo para verlo en minutos exactos.
-    </div>
-</div>
+<table border="1" cellpadding="4">
+    <tr>
+        <th>Fecha</th><th>Pacientes por hora</th><th>Médicos</th><th>Ventanillas</th>
+        <th>Triaje</th><th>Repeticiones</th><th>Pacientes atendidos</th>
+        <th>Espera promedio</th><th>Espera más larga</th><th>Ocupación de médicos</th>
+    </tr>
+    {% for s in simulaciones %}
+    <tr>
+        <td>{{ s.creada|date:"d/m/Y H:i" }}</td>
+        <td>{{ s.tasa_llegada }}</td>
+        <td>{{ s.num_medicos }}</td>
+        <td>{{ s.num_ventanillas }}</td>
+        <td>{% if s.usar_triaje %}Sí{% else %}No{% endif %}</td>
+        <td>{{ s.replicas }}</td>
+        <td>{{ s.atendidos }}</td>
+        <td>{{ s.espera_promedio|con_horas }}</td>
+        <td>{{ s.espera_maxima|con_horas }}</td>
+        <td>{{ s.utilizacion_medicos }} %</td>
+    </tr>
+    {% endfor %}
+</table>
 {% else %}
-<div class="card">
-    <div class="card-body text-center text-secondary py-5">
-        <i class="bi bi-clock-history display-4 d-block mb-3" style="color:var(--h-acento)"></i>
-        <p class="fs-5 mb-1">Todavía no hay simulaciones guardadas.</p>
-        <p class="mb-3">Simula un día de atención y el resultado aparecerá aquí.</p>
-        <a href="{% url 'simular' %}" class="btn btn-primary btn-lg"><i class="bi bi-play-fill me-1"></i>Simular un día</a>
-    </div>
-</div>
+<p>Todavía no hay simulaciones guardadas.</p>
 {% endif %}
 
 {% include "colas/glosario.html" %}

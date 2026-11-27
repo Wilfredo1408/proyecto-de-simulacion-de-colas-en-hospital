@@ -30,7 +30,7 @@ La gestión del proyecto sigue la metodología Kanban en Trello, con seis column
 
 ## Qué está hecho (primera mitad: todo el backend)
 
-Todo lo necesario para que el sistema funcione ya existe. La interfaz final y su conexión se hicieron en la segunda mitad (ver "Qué se hizo en la segunda mitad").
+Todo lo necesario para que el sistema funcione ya existe. Lo que falta es la interfaz final y su conexión.
 
 **Parámetros (`parametros.py`).** Concentra los supuestos. Valores por defecto: 7 pacientes por hora, 2 médicos, 2 ventanillas, jornada de 8 horas, y tiempos medios de servicio de 3 minutos en registro, 5 en admisión y 15 en consulta. Se asume que el 10 % de los pacientes es rojo, el 30 % amarillo y el 60 % verde. Los valores se eligieron para que los médicos trabajen con una ocupación cercana al 85 %: así el triaje y los recursos adicionales producen efectos visibles. Con una sola ventanilla el cuello de botella pasaba al registro, por eso se usan dos. `LIMITES` define los rangos válidos y la simulación lanza `ValueError` si se exceden.
 
@@ -44,35 +44,11 @@ Entre las métricas que entrega están la espera promedio, la máxima y el perce
 
 **Base de datos y gestión (`models.py`, `servicios.py`).** El modelo `Simulacion` guarda cada simulación ejecutada con su configuración y su resultado completo. El modelo `Paciente` guarda el turno (T-001, consecutivo por día), cédula, nombre, edad, síntomas, atención preferente, prioridad y especialidad asignadas por el sistema experto, explicación, estado (`espera`, `atencion`, `atendido`), consultorio y las horas de llegada, inicio y fin de atención. Las funciones de `servicios.py` son el punto de conexión entre la web y el resto del sistema.
 
-**Páginas de prueba (primera versión).** En la primera mitad existían cuatro páginas sin diseño (`/`, `/comparar/`, `/triaje/` y `/historial/`) para comprobar el backend de punta a punta. En la segunda mitad se reemplazaron por la interfaz definitiva (ver la sección siguiente). Se conservaron sus ideas para lectores no técnicos: nombres descriptivos (por ejemplo "El 90 % esperó menos de" en vez de "percentil 90"), el glosario, frases de resumen y el filtro `con_horas`.
+**Páginas de prueba (`views.py`, `templates/colas/`).** Existen cuatro páginas funcionales sin diseño visual, que extienden `base.html`: `/` (simular, y guarda el resultado en el historial), `/comparar/`, `/triaje/` y `/historial/`. Se hicieron únicamente para comprobar que el backend funciona de punta a punta, y **no son el diseño final**: la interfaz definitiva puede ser completamente distinta, con otra estructura, otras plantillas y otra organización de las vistas. Sirven como ejemplo de cómo llamar a las funciones del núcleo.
 
-**Pruebas (`tests.py`).** Son 78 pruebas automáticas del sistema experto, la simulación, los escenarios, los servicios, el formato, los gráficos y las páginas. Se ejecutan con `python manage.py test`. No forman parte del sistema en ejecución; sirven para detectar errores al modificar el código.
+Como referencia opcional, esas páginas incluyen algunas ideas de presentación pensadas para lectores no técnicos: nombres descriptivos (por ejemplo "El 90 % esperó menos de" en vez de "percentil 90"), un glosario, frases de resumen antes de las tablas y el filtro `con_horas` (`templatetags/formato.py`), que muestra los minutos con su equivalente en horas cuando superan una hora. Pueden reutilizarse, adaptarse o descartarse.
 
-## Qué se hizo en la segunda mitad: interfaz y gestión (rama `feature/interfaz`)
-
-No se modificó ningún archivo del núcleo (`simulacion.py`, `sistema_experto.py`, `escenarios.py`, `models.py`, `servicios.py`, `parametros.py`). Todo el trabajo está en vistas, rutas, plantillas, archivos estáticos, el nuevo módulo `graficos.py`, los filtros de `templatetags/formato.py` y las pruebas.
-
-**Plantilla base (`base.html`, `static/colas/estilos.css`).** Bootstrap 5.3 con menú de todas las secciones (la actual queda resaltada), colores de hospital (azul petróleo y verde azulado) definidos como variables CSS, colores de triaje para etiquetas, letra de 18 px para el proyector y pie de página del proyecto. Se revisó que todo entre sin desplazamiento horizontal en pantallas de 1366 px.
-
-**Funciona sin internet.** Bootstrap y Bootstrap Icons están copiados en `static/vendor/`. Plotly.js no se copió al repositorio (pesa 4,8 MB): la vista `plotly_js` lo entrega desde el paquete `plotly` instalado, en `/vendor/plotly.min.js`.
-
-**Gestión en vivo (`/gestion/`).** Conectada a `servicios.py` según la tabla de la sección siguiente. Detalles de la implementación:
-
-- La vista solo valida el formulario (nombre obligatorio, edad de 0 a 120, al menos un síntoma) y muestra avisos; el orden de la cola, los turnos y los estados los resuelve `servicios.py`.
-- Control de consultorio ocupado: antes de llamar a `atender_siguiente`, la vista revisa `pacientes_en_atencion()`. Si el consultorio ya atiende a alguien, muestra un aviso y no llama a nadie. El selector marca cada consultorio como libre u ocupado. El número de consultorios es `NUM_CONSULTORIOS = 6` en `views.py`.
-- Las acciones usan POST y luego redirigen, así recargar la página no repite un registro. Además, `static/colas/formularios.js` desactiva el botón y muestra "Procesando..." en los formularios con la clase `una-vez`. Como un botón desactivado no envía su valor, los datos de cada formulario van en campos ocultos.
-- La tarjeta "Último paciente registrado" se guarda en la sesión de cada navegador; la cola y los indicadores son los mismos para todos.
-- La página se recarga cada 30 segundos si no se está escribiendo en un formulario; se puede apagar con el interruptor de la parte superior.
-
-**Triaje (`/triaje/`).** Los síntomas se muestran en tres columnas de colores (signos de alarma, urgencias y consulta externa). La función `sintomas_agrupados()` de `views.py` solo lee `REGLAS` para ubicar cada síntoma; la clasificación la hace siempre `clasificar()`. Las plantillas parciales `_sintomas.html` y `_resultado_triaje.html` se comparten con la gestión.
-
-**Simulación (`/`).** Parámetros a la izquierda; resumen, indicadores, ocupación de recursos y tres gráficos (espera por etapa, por prioridad y evolución de la fila) a la derecha. Los valores numéricos de los campos se escriben con `unlocalize`: con el idioma en español Django escribía `7,0` y el navegador dejaba el campo vacío.
-
-**Comparación (`/comparar/`).** Destaca el resultado principal para la exposición: el triaje reduce la espera de los pacientes rojos (con 2 médicos, de unos 42 a unos 7 minutos, un 84 % menos). Las cifras se calculan con `efecto_triaje_en_rojos()` a partir de los resultados, no están escritas a mano. Incluye además la espera promedio por escenario, la espera por color y la tabla completa.
-
-**Historial (`/historial/`).** Resumen en tarjetas (simulaciones guardadas, menor espera promedio y última simulación) y tabla con barra de ocupación de médicos.
-
-**Filtros nuevos (`templatetags/formato.py`).** `espera_corta` (45 min, 2 h 3 min) y `cambio_corto` (−78 %) para tablas e indicadores; el valor exacto queda en el texto que aparece al pasar el mouse.
+**Pruebas (`tests.py`).** Son 40 pruebas automáticas del sistema experto, la simulación, los escenarios, los servicios, el formato y las vistas. Se ejecutan con `python manage.py test`. No forman parte del sistema en ejecución; sirven para detectar errores al modificar el código. Si se rediseñan las vistas o las plantillas, las pruebas de vistas pueden ajustarse o reemplazarse.
 
 ## Resultados observados
 
@@ -97,9 +73,9 @@ La interfaz obtiene los datos de estas funciones, de modo que la lógica de IA, 
 
 Esto aplica al núcleo (archivos `.py` de lógica y datos). Las vistas, las rutas y las plantillas pueden modificarse o reemplazarse libremente.
 
-## Cómo está conectada la página de gestión
+## Cómo conectar la página de gestión
 
-La página `/gestion/` está conectada al backend mediante `servicios.py`:
+La interfaz de gestión en vivo existe como diseño, pero no está conectada al backend. No se verificó si esa página tiene lógica propia o es solo frontend. La conexión se hace con `servicios.py`:
 
 | Elemento de la página | Función |
 |---|---|
@@ -112,32 +88,25 @@ La página `/gestion/` está conectada al backend mediante `servicios.py`:
 
 El orden de la cola es: rojos primero, luego amarillos y verdes; dentro de cada color, los preferentes primero y después por orden de llegada. Un paciente pasa por tres estados: en espera, en atención y atendido. `tiempo_promedio_espera()` calcula el promedio real, en minutos, entre la llegada y el momento en que lo llaman.
 
-Había tres diferencias entre el diseño original de la página y el sistema:
+Hay tres diferencias entre el diseño de la página y el sistema que conviene resolver:
 
-- **Especialidad (resuelta).** El formulario no tiene selector de especialidad: muestra los síntomas como casillas (`SINTOMAS_ETIQUETAS`) y la especialidad la decide el sistema experto.
-- **Atención preferente (resuelta).** Es una casilla que se envía como `preferente=True` a `registrar_paciente`; en la cola aparece la etiqueta "Preferente".
-- **Odontología (pendiente).** Ver "Qué falta".
+- **Especialidad.** El diseño pide elegirla a mano. En el sistema la deduce el sistema experto a partir de los síntomas, por lo que el formulario debe mostrar los síntomas como casillas (`SINTOMAS_ETIQUETAS`) y no el selector de especialidad.
+- **Atención preferente.** Corresponde al parámetro `preferente` de `registrar_paciente`.
+- **Odontología.** El diseño muestra esa especialidad y el sistema experto no la tiene. Si se necesita, se agrega la regla en `sistema_experto.py`, coordinando el cambio.
 
-Todos los datos se guardan en el servidor mediante las funciones de `servicios.py`, no solo en el navegador.
+Los datos deben guardarse en el servidor mediante las funciones de `servicios.py`, no solo en el navegador.
 
-## Qué falta
+## Qué falta (segunda mitad)
 
-La interfaz (plantilla base, gestión en vivo, simulación con gráficos, comparación de escenarios e historial) quedó terminada en la rama `feature/interfaz`. Queda pendiente:
+El backend está completo. El trabajo pendiente es la interfaz y la integración, en este orden sugerido:
 
-1. **Odontología.** El diseño original de la gestión la incluía, pero el sistema experto no tiene esa especialidad. No se puede agregar desde la interfaz sin reimplementar la lógica del sistema experto, así que se dejó fuera: los selectores muestran solo las seis especialidades existentes. Si el equipo la necesita, el cambio propuesto es solo en `sistema_experto.py`:
-   ```python
-   # en REGLAS, después de R25:
-   {"id": "R26", "si": {"dolor_dental"}, "prioridad": "verde",
-    "especialidad": "Odontología", "porque": "presenta dolor dental"},
-   {"id": "R27", "si": {"infeccion_dental"}, "prioridad": "amarillo",
-    "especialidad": "Odontología", "porque": "presenta una infección dental con inflamación"},
-   # en _ETIQUETAS:
-   "dolor_dental": "Dolor dental",
-   "infeccion_dental": "Infección dental (hinchazón o absceso)",
-   ```
-   No requiere migración (`especialidad` es texto libre) ni cambios en las vistas: los síntomas y la especialidad aparecen solos en la interfaz. Hay que decidir si un niño de 12 años o menos con dolor dental va a Odontología, porque el ajuste pediátrico actual lo enviaría a Pediatría. También hay que cambiar "25 reglas" por "27" en README y CONTEXTO.
-2. **Pruebas con distintos parámetros,** registrando los resultados (`feature/pruebas-parametros`). El historial y la comparación sirven de apoyo; los gráficos se pueden descargar como imagen desde el botón de cada uno.
-3. **Informe final, capturas y presentación** (`feature/informe`).
+1. **Diseño de la interfaz** (`feature/plantilla-base`). Las plantillas actuales son solo de prueba, así que el diseño puede hacerse desde cero con Bootstrap u otra herramienta. Lo importante es que los datos salgan de las funciones del núcleo y no se reimplemente su lógica. Se recomienda que la información siga siendo comprensible para personas no técnicas, con nombres claros y tiempos en minutos con su equivalente en horas.
+2. **Páginas de simulación** (parámetros y resultados) con el nuevo diseño, usando `ejecutar_simulacion` (`feature/paginas-simulacion`). Pueden rehacerse desde cero; las vistas actuales de `views.py` sirven de ejemplo.
+3. **Gráficos:** espera por etapa, espera por prioridad y evolución de la cola con `evolucion_cola` (`feature/graficos`).
+4. **Página de gestión en vivo,** conectada a `servicios.py` según la tabla anterior (`feature/cola-en-vivo`).
+5. **Comparación de escenarios** con gráfico de barras además de la tabla (`feature/comparar-escenarios`).
+6. **Pruebas con distintos parámetros,** registrando los resultados (`feature/pruebas-parametros`).
+7. **Informe final, capturas y presentación** (`feature/informe`).
 
 Como ideas opcionales quedan: calibrar `parametros.py` con los datos reales que genere la gestión en vivo (llegadas y tiempos de atención), un login, la exportación a PDF y un recomendador automático de configuración de recursos.
 
