@@ -26,12 +26,13 @@ def guardar_simulacion(config: dict, resultado: dict, escenario: str = "") -> Si
 
 
 def registrar_paciente(nombre: str, edad: int | None, sintomas: list,
-                       cedula: str = "", preferente: bool = False) -> Paciente:
+                       cedula: str = "", preferente: bool = False,
+                       contexto: dict | None = None) -> Paciente:
     """Clasifica al paciente con el sistema experto, le asigna turno y lo agrega a la cola.
 
     El turno es consecutivo por día (T-001, T-002...).
     """
-    triaje = clasificar(sintomas, edad, preferente)
+    triaje = clasificar(sintomas, edad, preferente, contexto)
     numero = Paciente.objects.filter(llegada__date=timezone.localdate()).count() + 1
     return Paciente.objects.create(
         turno=f"T-{numero:03d}",
@@ -44,7 +45,6 @@ def registrar_paciente(nombre: str, edad: int | None, sintomas: list,
         especialidad=triaje["especialidad"],
         explicacion=triaje["explicacion"],
     )
-
 
 _ORDEN = Case(
     When(prioridad="rojo", then=0),
