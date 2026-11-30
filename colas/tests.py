@@ -268,6 +268,16 @@ class GestionEnVivoTests(TestCase):
         return self.client.post(self.URL, {"accion": "llamar", "consultorio": str(consultorio),
                                            "especialidad": especialidad}, follow=True)
 
+    def test_filtro_de_especialidad_incluye_odontologia(self):
+        from .views import ESPECIALIDADES
+        self.assertIn("Odontología", ESPECIALIDADES)
+        self.registrar("Ana Pérez", sintomas=["dolor_dental"])
+        self.registrar("Luis Rojas", sintomas=["resfrio"])
+        r = self.client.get(self.URL, {"especialidad": "Odontología"})
+        self.assertContains(r, '<option value="Odontología" selected>')
+        cola = [p.nombre for p in r.context["cola"]]
+        self.assertEqual(cola, ["Ana Pérez"])
+
     def test_pagina_carga_con_indicadores(self):
         r = self.client.get(self.URL)
         self.assertEqual(r.status_code, 200)

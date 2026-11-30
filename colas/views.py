@@ -175,8 +175,9 @@ def historial(request):
 
 NUM_CONSULTORIOS = 6
 
-# Especialidades que puede asignar el sistema experto (Pediatría la asigna el
-# ajuste por edad, no una regla). Odontología queda pendiente: ver CONTEXTO.md.
+# Especialidades que puede asignar el sistema experto, tomadas de sus reglas
+# (incluye Odontología). Medicina General es la opción por defecto y Pediatría
+# la asigna el ajuste por edad, por eso se agregan aparte.
 ESPECIALIDADES = sorted({r["especialidad"] for r in REGLAS} | {"Medicina General", "Pediatría"})
 
 _SESION_ULTIMO = "gestion_ultimo_registrado"
