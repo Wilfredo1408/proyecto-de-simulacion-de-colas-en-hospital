@@ -153,6 +153,7 @@ main { flex: 1; }
 .grupo-sintomas.rojo h3     { color: var(--h-rojo); }
 .grupo-sintomas.amarillo h3 { color: #7a5b00; }
 .grupo-sintomas.verde h3    { color: var(--h-verde); }
+.grupo-contexto h3          { color: var(--h-primario-oscuro); }
 .form-check-input { width: 1.2em; height: 1.2em; }
 .form-check-input:checked { background-color: var(--h-primario); border-color: var(--h-primario); }
 

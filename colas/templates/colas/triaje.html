@@ -3,7 +3,7 @@
 {% block contenido %}
 <div class="encabezado-pagina">
     <h1><i class="bi bi-clipboard2-pulse me-2"></i>Clasificar un paciente (triaje)</h1>
-    <p>Marca los síntomas del paciente. El sistema experto indica con qué urgencia debe ser
+    <p>Marca los síntomas del paciente y, si los conoces, sus antecedentes. El sistema experto indica con qué urgencia debe ser
        atendido y a qué especialidad va, y explica el motivo.</p>
 </div>
 
@@ -13,6 +13,12 @@
             {% csrf_token %}
             <div class="card-header"><i class="bi bi-person-vcard me-1"></i>Datos del paciente</div>
             <div class="card-body">
+                {% if errores %}
+                <div class="alert alert-danger" role="alert">
+                    <p class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>No se pudo clasificar al paciente:</p>
+                    <ul class="mb-0">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+                </div>
+                {% endif %}
                 <div class="row g-3 align-items-end mb-3">
                     <div class="col-sm-4">
                         <label for="edad" class="form-label fw-semibold">Edad</label>
@@ -31,6 +37,7 @@
 
                 <p class="fw-semibold mb-2">Síntomas</p>
                 {% include "colas/_sintomas.html" %}
+                {% include "colas/_contexto.html" %}
             </div>
             <div class="card-footer bg-white border-0 pb-3 px-3">
                 <button type="submit" class="btn btn-primary btn-lg">

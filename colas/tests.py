@@ -652,3 +652,44 @@ class TextosTiempoConsultaTests(TestCase):
         r = self.client.post("/", {"tasa_llegada": "7", "num_medicos": "2",
                                    "num_ventanillas": "2", "replicas": "1"})
         self.assertContains(r, "La consulta dura según la urgencia")
+
+
+class TriajeContextoTests(TestCase):
+    URL = "/triaje/"
+
+    def test_formulario_muestra_antecedentes_y_dias(self):
+        from .sistema_experto import ANTECEDENTES_ETIQUETAS
+        r = self.client.get(self.URL)
+        for clave in ANTECEDENTES_ETIQUETAS:
+            self.assertContains(r, f'id="a-{clave}"')
+        self.assertContains(r, 'name="dias_evolucion"')
+
+    def test_antecedente_cambia_la_prioridad(self):
+        r = self.client.post(self.URL, {"sintomas": ["dolor_cabeza_intenso"], "edad": "55",
+                                        "antecedentes": ["hipertension"]})
+        self.assertEqual(r.context["resultado"]["prioridad"], "rojo")
+        self.assertIn("R30", r.context["resultado"]["reglas"])
+        self.assertContains(r, "Antecedentes y evolución")
+        self.assertRegex(r.content.decode(), r'value="hipertension"\s+id="a-hipertension"\s+checked')
+
+    def test_dias_de_evolucion_cambian_la_prioridad(self):
+        r = self.client.post(self.URL, {"sintomas": ["resfrio"], "edad": "30", "dias_evolucion": "4"})
+        self.assertEqual(r.context["resultado"]["prioridad"], "amarillo")
+        self.assertContains(r, "4 días con síntomas")
+
+    def test_sin_contexto_clasifica_igual_que_antes(self):
+        r = self.client.post(self.URL, {"sintomas": ["dolor_cabeza_intenso"], "edad": "55"})
+        self.assertEqual(r.context["resultado"]["prioridad"], "amarillo")
+        self.assertEqual(r.context["resultado"]["contexto_texto"], [])
+
+    def test_dias_invalidos_muestran_error(self):
+        r = self.client.post(self.URL, {"sintomas": ["resfrio"], "dias_evolucion": "-2"})
+        self.assertIsNone(r.context["resultado"])
+        self.assertContains(r, "Los días con síntomas deben ser")
+
+    def test_antecedente_desconocido_se_ignora(self):
+        from django.http import QueryDict
+        from .views import leer_contexto
+        contexto, _, errores = leer_contexto(QueryDict("antecedentes=fumador&antecedentes=asma"))
+        self.assertEqual(contexto, {"antecedentes": ["asma"], "dias_evolucion": None})
+        self.assertEqual(errores, [])

@@ -1,7 +1,7 @@
 {% comment %}
 Tarjeta con la decisión del sistema experto.
 Recibe: r (prioridad, especialidad, explicacion, sintomas_texto y, opcionales,
-reglas, turno, nombre, cedula, edad, preferente, llegada), titulo y mostrar_reglas.
+reglas, contexto_texto, turno, nombre, cedula, edad, preferente, llegada), titulo y mostrar_reglas.
 {% endcomment %}
 <div class="card resultado-triaje borde-{{ r.prioridad }}">
     <div class="card-header"><i class="bi bi-cpu me-1"></i>{{ titulo }}</div>
@@ -38,6 +38,11 @@ reglas, turno, nombre, cedula, edad, preferente, llegada), titulo y mostrar_regl
         {% if r.sintomas_texto %}
         <p class="text-secondary mb-1">Síntomas marcados</p>
         <p class="mb-0">{{ r.sintomas_texto|join:", " }}</p>
+        {% endif %}
+
+        {% if r.contexto_texto %}
+        <p class="text-secondary mb-1 mt-3">Antecedentes y evolución</p>
+        <p class="mb-0">{{ r.contexto_texto|join:", " }}</p>
         {% endif %}
 
         {% if mostrar_reglas %}

@@ -17,7 +17,8 @@ from .servicios import (atender_siguiente, cola_de_espera, finalizar_atencion,
                         guardar_simulacion, pacientes_en_atencion, registrar_paciente,
                         resumen_cola)
 from .simulacion import ejecutar_simulacion
-from .sistema_experto import ORDEN_PRIORIDAD, REGLAS, SINTOMAS_ETIQUETAS, clasificar
+from .sistema_experto import (ANTECEDENTES_ETIQUETAS, DIAS_EVOLUCION_PROLONGADA, ORDEN_PRIORIDAD,
+                              REGLAS, SINTOMAS_ETIQUETAS, clasificar)
 
 GRUPOS_SINTOMAS = [
     ("rojo", "Signos de alarma"),
@@ -51,6 +52,61 @@ def sintomas_agrupados(marcados=()):
         items.sort(key=lambda item: item[1])
         grupos.append({"prioridad": prioridad, "titulo": titulo, "sintomas": items})
     return grupos
+
+
+# ---------------------------------------------------------------------------
+# Contexto del paciente (antecedentes y días de evolución)
+# ---------------------------------------------------------------------------
+# Lo usan /triaje/ y /gestion/ con la plantilla parcial _contexto.html.
+
+DIAS_EVOLUCION_MAXIMO = 365
+
+
+def leer_contexto(post):
+    """Lee los antecedentes y los días de evolución de un formulario.
+
+    Devuelve (contexto, datos, errores): contexto es el diccionario que esperan
+    clasificar() y registrar_paciente() (o None si no se indicó nada), y datos
+    sirve para volver a llenar el formulario.
+    """
+    antecedentes = [a for a in post.getlist("antecedentes") if a in ANTECEDENTES_ETIQUETAS]
+    dias_txt = post.get("dias_evolucion", "").strip()
+    errores, dias = [], None
+    if dias_txt:
+        if dias_txt.isdigit() and int(dias_txt) <= DIAS_EVOLUCION_MAXIMO:
+            dias = int(dias_txt)
+        else:
+            errores.append("Los días con síntomas deben ser un número entero "
+                           f"entre 0 y {DIAS_EVOLUCION_MAXIMO}.")
+    datos = {"antecedentes": antecedentes, "dias_evolucion": dias_txt}
+    contexto = None
+    if antecedentes or dias is not None:
+        contexto = {"antecedentes": antecedentes, "dias_evolucion": dias}
+    return contexto, datos, errores
+
+
+def contexto_formulario(datos=None):
+    """Valores para la plantilla _contexto.html."""
+    datos = datos or {}
+    marcados = set(datos.get("antecedentes", []))
+    return {
+        "antecedentes": [(clave, etiqueta, clave in marcados)
+                         for clave, etiqueta in ANTECEDENTES_ETIQUETAS.items()],
+        "dias_evolucion": datos.get("dias_evolucion", ""),
+        "dias_prolongada": DIAS_EVOLUCION_PROLONGADA,
+        "dias_maximo": DIAS_EVOLUCION_MAXIMO,
+    }
+
+
+def contexto_texto(contexto):
+    """Contexto en texto legible para la tarjeta de resultado."""
+    if not contexto:
+        return []
+    textos = [ANTECEDENTES_ETIQUETAS[a] for a in contexto.get("antecedentes", [])]
+    dias = contexto.get("dias_evolucion")
+    if dias is not None:
+        textos.append(f"{dias} día{'' if dias == 1 else 's'} con síntomas")
+    return textos
 
 
 def simular(request):
@@ -137,16 +193,21 @@ def triaje(request):
     """Prueba del sistema experto: marca síntomas y muestra la decisión explicada."""
     resultado = None
     sintomas, edad_txt, preferente = [], "", False
+    datos_contexto, errores = {}, []
     if request.method == "POST":
         sintomas = request.POST.getlist("sintomas")
         edad_txt = request.POST.get("edad", "").strip()
         edad = int(edad_txt) if edad_txt.isdigit() else None
         preferente = request.POST.get("preferente") == "on"
-        resultado = clasificar(sintomas, edad, preferente)
-        resultado["sintomas_texto"] = [SINTOMAS_ETIQUETAS.get(s, s) for s in sintomas]
+        contexto, datos_contexto, errores = leer_contexto(request.POST)
+        if not errores:
+            resultado = clasificar(sintomas, edad, preferente, contexto)
+            resultado["sintomas_texto"] = [SINTOMAS_ETIQUETAS.get(s, s) for s in sintomas]
+            resultado["contexto_texto"] = contexto_texto(contexto)
     return render(request, "colas/triaje.html", {
         "grupos": sintomas_agrupados(sintomas), "resultado": resultado,
-        "edad": edad_txt, "preferente": preferente,
+        "edad": edad_txt, "preferente": preferente, "errores": errores,
+        "ctx_form": contexto_formulario(datos_contexto),
     })
 
 
