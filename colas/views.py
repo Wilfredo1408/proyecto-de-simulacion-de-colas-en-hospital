@@ -242,6 +242,9 @@ NUM_CONSULTORIOS = 6
 ESPECIALIDADES = sorted({r["especialidad"] for r in REGLAS} | {"Medicina General", "Pediatría"})
 
 _SESION_ULTIMO = "gestion_ultimo_registrado"
+# El contexto no se guarda en la base de datos; se recuerda en la sesión solo
+# para mostrarlo en la tarjeta del último paciente registrado.
+_SESION_ULTIMO_CONTEXTO = "gestion_ultimo_contexto"
 
 
 def _minutos_desde(momento):
@@ -274,7 +277,7 @@ def estado_consultorios():
 
 
 def _registrar(request):
-    """Valida el formulario de registro. Devuelve (paciente, errores, datos)."""
+    """Valida el formulario de registro. Devuelve (paciente, errores, datos, contexto)."""
     datos = {
         "nombre": request.POST.get("nombre", "").strip(),
         "cedula": request.POST.get("cedula", "").strip(),
@@ -297,12 +300,15 @@ def _registrar(request):
             errores.append("La edad debe ser un número entero entre 0 y 120.")
     if not datos["sintomas"]:
         errores.append("Marca al menos un síntoma o motivo de consulta.")
+    contexto, datos["contexto"], errores_contexto = leer_contexto(request.POST)
+    errores += errores_contexto
     if errores:
-        return None, errores, datos
+        return None, errores, datos, None
 
     paciente = registrar_paciente(datos["nombre"], edad, datos["sintomas"],
-                                  cedula=datos["cedula"], preferente=datos["preferente"])
-    return paciente, [], datos
+                                  cedula=datos["cedula"], preferente=datos["preferente"],
+                                  contexto=contexto)
+    return paciente, [], datos, contexto
 
 
 def _llamar(request):
@@ -352,15 +358,16 @@ def _finalizar(request):
 
 def gestion(request):
     """Panel de la cola en vivo: registrar, ver la cola, llamar y finalizar."""
-    form_datos = {"sintomas": [], "preferente": False}
+    form_datos = {"sintomas": [], "preferente": False, "contexto": {}}
     errores = []
 
     if request.method == "POST":
         accion = request.POST.get("accion")
         if accion == "registrar":
-            paciente, errores, form_datos = _registrar(request)
+            paciente, errores, form_datos, contexto = _registrar(request)
             if paciente:
                 request.session[_SESION_ULTIMO] = paciente.pk
+                request.session[_SESION_ULTIMO_CONTEXTO] = contexto_texto(contexto)
                 messages.success(request, f"Turno {paciente.turno} asignado a {paciente.nombre}.")
                 return redirect("gestion")
         elif accion == "llamar":
@@ -381,15 +388,19 @@ def gestion(request):
         p.minutos_espera = _minutos_desde(p.llegada)
 
     ultimo = Paciente.objects.filter(pk=request.session.get(_SESION_ULTIMO)).first()
+    if ultimo:
+        ultimo = _resultado_de_paciente(ultimo)
+        ultimo["contexto_texto"] = request.session.get(_SESION_ULTIMO_CONTEXTO, [])
     consultorios = estado_consultorios()
     libres = [c["numero"] for c in consultorios if c["paciente"] is None]
 
     return render(request, "colas/gestion.html", {
         "resumen": resumen_cola(),
         "grupos": sintomas_agrupados(form_datos["sintomas"]),
+        "ctx_form": contexto_formulario(form_datos["contexto"]),
         "form": form_datos,
         "errores": errores,
-        "ultimo": _resultado_de_paciente(ultimo) if ultimo else None,
+        "ultimo": ultimo,
         "cola": cola,
         "filtro": filtro,
         "especialidades": ESPECIALIDADES,

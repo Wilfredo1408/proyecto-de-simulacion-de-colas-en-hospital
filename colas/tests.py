@@ -693,3 +693,40 @@ class TriajeContextoTests(TestCase):
         contexto, _, errores = leer_contexto(QueryDict("antecedentes=fumador&antecedentes=asma"))
         self.assertEqual(contexto, {"antecedentes": ["asma"], "dias_evolucion": None})
         self.assertEqual(errores, [])
+
+
+class GestionContextoTests(TestCase):
+    URL = "/gestion/"
+
+    def registrar(self, **extra):
+        datos = {"accion": "registrar", "nombre": "Ana Pérez", "edad": "55",
+                 "sintomas": ["dolor_cabeza_intenso"], **extra}
+        return self.client.post(self.URL, datos)
+
+    def test_formulario_muestra_antecedentes(self):
+        r = self.client.get(self.URL)
+        self.assertContains(r, 'id="a-hipertension"')
+        self.assertContains(r, 'name="dias_evolucion"')
+
+    def test_registro_con_antecedente_sube_la_prioridad(self):
+        self.registrar(antecedentes=["hipertension"])
+        paciente = Paciente.objects.get()
+        self.assertEqual(paciente.prioridad, "rojo")
+        self.assertIn("hipertensión", paciente.explicacion)
+
+    def test_registro_sin_contexto_no_cambia(self):
+        self.registrar()
+        self.assertEqual(Paciente.objects.get().prioridad, "amarillo")
+
+    def test_tarjeta_del_ultimo_muestra_el_contexto(self):
+        self.registrar(antecedentes=["hipertension"], dias_evolucion="2")
+        r = self.client.get(self.URL)
+        self.assertContains(r, "Antecedentes y evolución")
+        self.assertContains(r, "Hipertensión, 2 días con síntomas")
+
+    def test_dias_invalidos_no_registran_y_conservan_lo_marcado(self):
+        r = self.registrar(antecedentes=["hipertension"], dias_evolucion="abc")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Paciente.objects.count(), 0)
+        self.assertContains(r, "Los días con síntomas deben ser")
+        self.assertRegex(r.content.decode(), r'value="hipertension"\s+id="a-hipertension"\s+checked')
