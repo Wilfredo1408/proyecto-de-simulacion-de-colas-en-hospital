@@ -780,3 +780,43 @@ class EntrevistaPaginaTests(TestCase):
         r = self.iniciar(edad="200")
         self.assertIsNone(r.context["estado"])
         self.assertContains(r, "La edad debe ser")
+
+
+class EntrevistaRecorridoTests(TestCase):
+    URL = "/entrevista/"
+
+    def recorrer(self, motivo, edad, valor="no"):
+        r = self.client.post(self.URL, {"accion": "iniciar", "motivo": motivo, "edad": edad},
+                             follow=True)
+        for _ in range(60):
+            if r.context["paso"]["terminada"]:
+                return r
+            hecho = r.context["paso"]["pregunta"]["hecho"]
+            r = self.client.post(self.URL, {"accion": "responder", "hecho": hecho,
+                                            "valor": valor}, follow=True)
+        self.fail("La entrevista no terminó")
+
+    def test_menu_tiene_enlace_a_la_entrevista(self):
+        r = self.client.get(self.URL)
+        self.assertContains(r, 'href="/entrevista/"')
+        self.assertRegex(r.content.decode(), r'nav-link active" href="/entrevista/"')
+
+    def test_resfrio_con_no_a_todo_termina_en_verde(self):
+        r = self.recorrer("resfrio", "30")
+        resultado = r.context["resultado"]
+        self.assertEqual(resultado["prioridad"], "verde")
+        self.assertEqual(resultado["especialidad"], "Medicina General")
+        self.assertEqual(r.context["avance"], 100)
+        self.assertContains(r, "Decisión del sistema experto")
+        self.assertContains(r, "Verde · consulta externa")
+        self.assertLessEqual(len(r.context["historial"]), 12)
+
+    def test_coincide_con_clasificar(self):
+        r = self.recorrer("resfrio", "30")
+        esperado = clasificar(["resfrio"], 30)
+        self.assertEqual(r.context["resultado"]["prioridad"], esperado["prioridad"])
+        self.assertEqual(r.context["resultado"]["reglas"], esperado["reglas"])
+
+    def test_si_a_todo_termina_en_rojo(self):
+        r = self.recorrer("resfrio", "30", valor="si")
+        self.assertEqual(r.context["resultado"]["prioridad"], "rojo")
