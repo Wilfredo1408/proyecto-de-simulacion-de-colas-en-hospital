@@ -1,6 +1,6 @@
 # Sistema de gestión y simulación de colas para la atención hospitalaria en Bolivia
 
-Proyecto de la carrera de Ingeniería de Sistemas, Universidad Salesiana de Bolivia 
+Proyecto de la carrera de Ingeniería de Sistemas, Universidad Salesiana de Bolivia.
 
 ## Descripción
 
@@ -11,11 +11,43 @@ Aplicación web que modela la atención de pacientes asegurados en un hospital g
 
 La inteligencia artificial es un **sistema experto basado en reglas** que realiza el triaje: asigna a cada paciente una prioridad (rojo, amarillo o verde) y una especialidad, considera sus antecedentes y la evolución de los síntomas, y explica el motivo de su decisión. Puede razonar hacia adelante, a partir de los datos del paciente, o hacia atrás, mediante una entrevista guiada de preguntas de sí o no.
 
+## Capturas de pantalla
+
+### Gestión de la cola en vivo
+![Gestión de la cola en vivo](docs/capturas/gestion.png)
+
+Registro de pacientes con expedición de turno, cola de espera ordenada por urgencia, consultorios libres y ocupados, e indicadores.
+
+### Triaje
+![Triaje](docs/capturas/triaje.png)
+
+Clasificación de un paciente a partir de sus síntomas, antecedentes y días de evolución, con la explicación de la decisión.
+
+### Entrevista guiada
+![Entrevista guiada](docs/capturas/entrevista.png)
+
+El sistema experto razona hacia atrás: parte de una hipótesis y pregunta solo lo necesario para confirmarla o descartarla.
+
+### Simulación de una jornada
+![Simulación](docs/capturas/simulacion.png)
+
+Indicadores, ocupación de los recursos y gráficos de la espera por etapa, por urgencia y de la evolución de la fila durante el día.
+
+### Comparación de escenarios
+![Comparación de escenarios](docs/capturas/comparar.png)
+
+Seis escenarios simulados con los mismos pacientes, con el efecto del triaje en los pacientes rojos destacado.
+
+### Historial
+![Historial](docs/capturas/historial.png)
+
+Simulaciones guardadas, con sus parámetros y resultados.
+
 ## Tecnologías
 
 | Componente | Tecnología |
 |---|---|
-| Lenguaje | Python 3.11 o superior |
+| Lenguaje | Python 3.12 o superior |
 | Framework web | Django |
 | Simulación | SimPy |
 | Base de datos | SQLite |
@@ -29,7 +61,6 @@ La interfaz funciona sin conexión a internet: Bootstrap está en `colas/static/
 ```powershell
 git clone https://github.com/Wilfredo1408/proyecto-de-simulacion-de-colas-en-hospital.git
 cd proyecto-de-simulacion-de-colas-en-hospital
-git checkout develop
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
@@ -72,11 +103,27 @@ El panel está disponible en `http://127.0.0.1:8000/admin/`.
 │   ├── templatetags/        Filtros de formato (minutos, horas y porcentajes)
 │   ├── admin.py             Modelos en el panel de administración
 │   └── tests.py             Pruebas automáticas
+├── docs/capturas/           Capturas de pantalla del README
 ├── manage.py
 ├── requirements.txt
-├── README.md
-└── CONTEXTO.md              Contexto, decisiones y trabajo pendiente
+└── README.md
 ```
+
+## Páginas
+
+Todas comparten la plantilla `base.html`: menú con todas las secciones, colores de hospital y letra grande pensada para el proyector.
+
+| Ruta | Función |
+|---|---|
+| `/gestion/` | Gestión de la cola en vivo: registrar pacientes (con síntomas, antecedentes y días de evolución) y expedir turnos, cola de espera, llamar al siguiente a un consultorio libre, finalizar la atención e indicadores |
+| `/triaje/` | Clasificación de un paciente a partir de sus síntomas, antecedentes y evolución |
+| `/entrevista/` | Entrevista guiada: preguntas de sí o no hasta clasificar al paciente |
+| `/` | Simulación de una jornada con parámetros configurables, indicadores y gráficos |
+| `/comparar/` | Comparación de los seis escenarios, con el efecto del triaje en los pacientes rojos destacado |
+| `/historial/` | Simulaciones guardadas, con resumen |
+| `/admin/` | Panel de administración de Django |
+
+En la gestión en vivo, la especialidad no se elige: la decide el sistema experto según los síntomas. Un consultorio que ya atiende a un paciente no puede recibir a otro hasta que se finalice esa atención. Los botones de los formularios se desactivan y muestran "Procesando..." al enviarse, para evitar registros duplicados.
 
 ## Módulos
 
@@ -141,40 +188,9 @@ Estados de un paciente: en espera, en atención y atendido.
 
 Arma figuras de Plotly a partir de los resultados, sin calcular nada del modelo: espera por etapa, espera por prioridad y evolución de la fila (simulación), y para la comparación, la espera de los pacientes rojos sin y con triaje, la espera promedio por escenario y la espera por color en cada escenario. `efecto_triaje_en_rojos(comparacion)` devuelve cuánto baja la espera de los rojos en cada pareja de escenarios.
 
-## Páginas
-
-Todas comparten la plantilla `base.html`: menú con todas las secciones, colores de hospital y letra grande pensada para el proyector.
-
-| Ruta | Función |
-|---|---|
-| `/gestion/` | Gestión de la cola en vivo: registrar pacientes y expedir turnos, cola de espera, llamar al siguiente a un consultorio libre, finalizar la atención e indicadores |
-| `/triaje/` | Clasificación de un paciente a partir de sus síntomas |
-| `/` | Simulación de una jornada con parámetros configurables, indicadores y gráficos |
-| `/comparar/` | Comparación de los seis escenarios, con el efecto del triaje en los pacientes rojos destacado |
-| `/historial/` | Simulaciones guardadas, con resumen |
-| `/admin/` | Panel de administración de Django |
-
-En la gestión en vivo, la especialidad no se elige: la decide el sistema experto según los síntomas. Un consultorio que ya atiende a un paciente no puede recibir a otro hasta que se finalice esa atención. Los botones de los formularios se desactivan y muestran "Procesando..." al enviarse, para evitar registros duplicados.
-
 ## Parámetros y supuestos
 
-Los valores de la simulación se definen en `colas/parametros.py`. Se asume un hospital genérico de segundo nivel. Todos los datos son supuestos iniciales y pueden sustituirse por datos reales sin modificar la lógica.
-
-## Estado del proyecto
-
-| Componente | Estado |
-|---|---|
-| Sistema experto (35 reglas, contexto, entrevista guiada, Odontología) | Completado |
-| Simulación y escenarios (tiempos de consulta según el caso) | Completado |
-| Base de datos y funciones de gestión de la cola | Completado |
-| Pruebas automáticas (91) | Completado |
-| Interfaz: simulación, comparación, historial, gestión en vivo y gráficos | Completado |
-| Interfaz: contexto del paciente y entrevista guiada | Pendiente |
-| Pruebas con distintos parámetros | Pendiente |
-| Despliegue en un servidor | Pendiente |
-| Informe y presentación | Pendiente |
-
-El detalle de las tareas pendientes se encuentra en [CONTEXTO.md](CONTEXTO.md).
+Los valores de la simulación se definen en `colas/parametros.py`. Se asume un hospital genérico de segundo nivel. Todos los datos son supuestos iniciales y pueden sustituirse por datos reales sin modificar la lógica. Las reglas del sistema experto son un modelo didáctico y no sustituyen un protocolo médico.
 
 ## Flujo de trabajo con Git
 
