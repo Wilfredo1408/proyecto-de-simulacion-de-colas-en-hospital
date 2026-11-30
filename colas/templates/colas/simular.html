@@ -8,7 +8,7 @@
 <div class="encabezado-pagina">
     <h1><i class="bi bi-cpu me-2"></i>Simular un día de atención</h1>
     <p>Reproduce una jornada de 8 horas del hospital con los valores que elijas y
-       muestra cuánto esperan los pacientes en cada etapa.</p>
+       muestra cuánto esperan los pacientes en cada etapa. Las consultas de los casos urgentes duran más que las de consulta externa.</p>
 </div>
 
 <div class="row g-4">
@@ -160,7 +160,7 @@
             <div class="card-body">
                 {{ graficos.prioridad|safe }}
                 <p class="small text-secondary mb-0">
-                    {% if valores.usar_triaje %}Con triaje, los casos rojos pasan primero y esperan menos.
+                    {% if valores.usar_triaje %}Con triaje, los casos rojos pasan primero y esperan menos; los verdes esperan más.
                     {% else %}Sin triaje se atiende por orden de llegada: todos esperan parecido.{% endif %}</p>
             </div>
         </div>

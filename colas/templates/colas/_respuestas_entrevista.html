@@ -1,0 +1,15 @@
+<div class="card">
+    <div class="card-header"><i class="bi bi-list-check me-1"></i>Lo que se sabe hasta ahora</div>
+    <ul class="list-group list-group-flush">
+        <li class="list-group-item">
+            <span class="text-secondary small d-block">Motivo de consulta</span>{{ motivo|join:", " }}</li>
+        {% for p in respondidas %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-3">
+            <span>{{ p.texto }}</span>
+            <span class="badge {% if p.si %}text-bg-primary{% else %}text-bg-secondary{% endif %}">{% if p.si %}Sí{% else %}No{% endif %}</span>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-secondary small">Todavía no hay respuestas.</li>
+        {% endfor %}
+    </ul>
+</div>

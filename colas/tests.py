@@ -613,3 +613,105 @@ class TiempoConsultaPorCasoTests(TestCase):
         p = registrar_paciente("Ana", 50, ["dolor_cabeza_intenso"],
                                contexto={"antecedentes": ["hipertension"]})
         self.assertEqual(p.prioridad, "rojo")
+
+
+class ContextoInterfazTests(TestCase):
+    def test_sintomas_de_contexto_no_cambian_de_grupo(self):
+        from .views import sintomas_agrupados
+        grupos = {g["prioridad"]: [c for c, _, _ in g["sintomas"]] for g in sintomas_agrupados()}
+        self.assertIn("dolor_abdominal_intenso", grupos["amarillo"])
+        self.assertNotIn("dolor_abdominal_intenso", grupos["rojo"])
+        self.assertIn("inflamacion_facial", grupos["amarillo"])
+        self.assertIn("dolor_dental", grupos["verde"])
+
+    def test_odontologia_aparece_en_los_selectores(self):
+        self.assertContains(self.client.get("/gestion/"), "Odontología")
+
+    def test_triaje_usa_antecedentes(self):
+        r = self.client.post("/triaje/", {"sintomas": ["dolor_cabeza_intenso"],
+                                          "antecedentes": ["hipertension"]})
+        self.assertContains(r, "Rojo · emergencia")
+        self.assertRegex(r.content.decode(), r'value="hipertension"\s+id="a-hipertension"\s+checked')
+
+    def test_triaje_usa_los_dias_de_evolucion(self):
+        r = self.client.post("/triaje/", {"sintomas": ["resfrio"], "dias_evolucion": "4"})
+        self.assertContains(r, "Amarillo · urgencia")
+
+    def test_triaje_con_dias_invalidos_avisa(self):
+        r = self.client.post("/triaje/", {"sintomas": ["resfrio"], "dias_evolucion": "abc"})
+        self.assertContains(r, "Los días con los síntomas deben ser")
+
+    def test_gestion_registra_con_contexto(self):
+        self.client.post("/gestion/", {"accion": "registrar", "nombre": "Ana",
+                                       "sintomas": ["dolor_cabeza_intenso"],
+                                       "antecedentes": ["hipertension"]})
+        self.assertEqual(Paciente.objects.get().prioridad, "rojo")
+
+    def test_gestion_con_dias_invalidos_no_guarda(self):
+        r = self.client.post("/gestion/", {"accion": "registrar", "nombre": "Ana",
+                                           "sintomas": ["resfrio"], "dias_evolucion": "abc"})
+        self.assertContains(r, "Los días con los síntomas deben ser")
+        self.assertEqual(Paciente.objects.count(), 0)
+
+
+class EntrevistaInterfazTests(TestCase):
+    URL = "/entrevista/"
+
+    def iniciar(self, sintomas=("resfrio",), **extra):
+        return self.client.post(self.URL, {"accion": "iniciar", "sintomas": list(sintomas), **extra},
+                                follow=True)
+
+    def responder(self, respuesta):
+        hecho = self.client.get(self.URL).context["pregunta"]["hecho"]
+        return self.client.post(self.URL, {"accion": "responder", "hecho": hecho,
+                                           "respuesta": respuesta}, follow=True)
+
+    def test_pagina_de_inicio(self):
+        r = self.client.get(self.URL)
+        self.assertEqual(r.context["fase"], "inicio")
+        self.assertContains(r, "Entrevista guiada")
+
+    def test_iniciar_sin_motivo_avisa(self):
+        r = self.client.post(self.URL, {"accion": "iniciar"})
+        self.assertContains(r, "Marca al menos un motivo de consulta")
+        self.assertEqual(r.context["fase"], "inicio")
+
+    def test_primera_pregunta_descarta_senales_de_alarma(self):
+        r = self.iniciar()
+        self.assertEqual(r.context["fase"], "pregunta")
+        self.assertEqual(r.context["pregunta"]["hecho"], "dificultad_respiratoria")
+        self.assertContains(r, "¿Presenta dificultad respiratoria?")
+
+    def test_emergencia_termina_de_inmediato(self):
+        r = self.iniciar(("dolor_pecho",))
+        self.assertEqual(r.context["fase"], "resultado")
+        self.assertEqual(r.context["resultado"]["prioridad"], "rojo")
+
+    def test_flujo_completo_hasta_el_resultado(self):
+        r = self.iniciar()
+        for _ in range(60):
+            if r.context["fase"] == "resultado":
+                break
+            r = self.responder("no")
+        self.assertEqual(r.context["fase"], "resultado")
+        self.assertEqual(r.context["resultado"]["prioridad"], "verde")
+
+    def test_pregunta_anterior(self):
+        self.iniciar()
+        self.responder("no")
+        r = self.client.post(self.URL, {"accion": "atras"}, follow=True)
+        self.assertEqual(r.context["pregunta"]["hecho"], "dificultad_respiratoria")
+
+    def test_ignora_respuestas_a_otra_pregunta(self):
+        self.iniciar()
+        r = self.client.post(self.URL, {"accion": "responder", "hecho": "dolor_pecho",
+                                        "respuesta": "si"}, follow=True)
+        self.assertEqual(r.context["pregunta"]["hecho"], "dificultad_respiratoria")
+
+    def test_empezar_de_nuevo(self):
+        self.iniciar()
+        r = self.client.post(self.URL, {"accion": "reiniciar"}, follow=True)
+        self.assertEqual(r.context["fase"], "inicio")
+
+    def test_aparece_en_el_menu(self):
+        self.assertContains(self.client.get("/"), "/entrevista/")

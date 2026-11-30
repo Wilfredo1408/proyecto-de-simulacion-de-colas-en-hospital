@@ -17,7 +17,8 @@ from .servicios import (atender_siguiente, cola_de_espera, finalizar_atencion,
                         guardar_simulacion, pacientes_en_atencion, registrar_paciente,
                         resumen_cola)
 from .simulacion import ejecutar_simulacion
-from .sistema_experto import ORDEN_PRIORIDAD, REGLAS, SINTOMAS_ETIQUETAS, clasificar
+from .sistema_experto import (ANTECEDENTES_ETIQUETAS, ORDEN_PRIORIDAD, REGLAS,
+                              SINTOMAS_ETIQUETAS, clasificar, entrevistar, texto_pregunta)
 
 GRUPOS_SINTOMAS = [
     ("rojo", "Signos de alarma"),
@@ -32,10 +33,14 @@ def sintomas_agrupados(marcados=()):
 
     Un síntoma va al grupo de la regla que lo exige por sí solo; si solo aparece
     en combinaciones (por ejemplo, rigidez de cuello), al de la más urgente.
+    Las reglas con contexto (clave "ctx") se ignoran: repiten síntomas que ya
+    tienen su propia regla y moverían el síntoma de grupo.
     """
+    base = [r for r in REGLAS if not r.get("ctx")]
+
     def nivel(sintoma):
-        solas = [r["prioridad"] for r in REGLAS if r["si"] == {sintoma}]
-        todas = solas or [r["prioridad"] for r in REGLAS if sintoma in r["si"]]
+        solas = [r["prioridad"] for r in base if r["si"] == {sintoma}]
+        todas = solas or [r["prioridad"] for r in base if sintoma in r["si"]]
         return max(todas, key=ORDEN_PRIORIDAD.get)
 
     marcados = set(marcados)
@@ -46,6 +51,41 @@ def sintomas_agrupados(marcados=()):
         items.sort(key=lambda item: item[1])
         grupos.append({"prioridad": prioridad, "titulo": titulo, "sintomas": items})
     return grupos
+
+
+# ---------------------------------------------------------------------------
+# Contexto del paciente (antecedentes y días con los síntomas)
+# ---------------------------------------------------------------------------
+
+def antecedentes_lista(marcados=()):
+    """Antecedentes como casillas: (clave, etiqueta, marcado)."""
+    marcados = set(marcados)
+    return [(clave, etiqueta, clave in marcados)
+            for clave, etiqueta in ANTECEDENTES_ETIQUETAS.items()]
+
+
+def _leer_contexto(post):
+    """Lee antecedentes y días de evolución del formulario.
+    Devuelve (contexto para clasificar, errores, datos para volver a mostrar)."""
+    antecedentes = [a for a in post.getlist("antecedentes") if a in ANTECEDENTES_ETIQUETAS]
+    dias_txt = post.get("dias_evolucion", "").strip()
+    dias, errores = None, []
+    if dias_txt:
+        if dias_txt.isdigit() and int(dias_txt) <= 365:
+            dias = int(dias_txt)
+        else:
+            errores.append("Los días con los síntomas deben ser un número entero entre 0 y 365.")
+    contexto = {"antecedentes": antecedentes, "dias_evolucion": dias}
+    return contexto, errores, {"antecedentes": antecedentes, "dias_evolucion": dias_txt}
+
+
+def _datos_contexto(datos):
+    """Variables de plantilla para el bloque de antecedentes (_contexto.html)."""
+    return {
+        "antecedentes": antecedentes_lista(datos.get("antecedentes", ())),
+        "dias": datos.get("dias_evolucion", ""),
+        "contexto_abierto": bool(datos.get("antecedentes") or datos.get("dias_evolucion")),
+    }
 
 
 def simular(request):
@@ -132,16 +172,22 @@ def triaje(request):
     """Prueba del sistema experto: marca síntomas y muestra la decisión explicada."""
     resultado = None
     sintomas, edad_txt, preferente = [], "", False
+    datos_ctx = {"antecedentes": [], "dias_evolucion": ""}
     if request.method == "POST":
         sintomas = request.POST.getlist("sintomas")
         edad_txt = request.POST.get("edad", "").strip()
         edad = int(edad_txt) if edad_txt.isdigit() else None
         preferente = request.POST.get("preferente") == "on"
-        resultado = clasificar(sintomas, edad, preferente)
-        resultado["sintomas_texto"] = [SINTOMAS_ETIQUETAS.get(s, s) for s in sintomas]
+        contexto, errores, datos_ctx = _leer_contexto(request.POST)
+        if errores:
+            for e in errores:
+                messages.error(request, e)
+        else:
+            resultado = clasificar(sintomas, edad, preferente, contexto)
+            resultado["sintomas_texto"] = [SINTOMAS_ETIQUETAS.get(s, s) for s in sintomas]
     return render(request, "colas/triaje.html", {
         "grupos": sintomas_agrupados(sintomas), "resultado": resultado,
-        "edad": edad_txt, "preferente": preferente,
+        "edad": edad_txt, "preferente": preferente, **_datos_contexto(datos_ctx),
     })
 
 
@@ -162,6 +208,79 @@ def historial(request):
     })
 
 # ---------------------------------------------------------------------------
+# Entrevista guiada (el sistema experto razona hacia atrás)
+# ---------------------------------------------------------------------------
+# El estado (respuestas, preguntas hechas, edad y preferente) vive en la sesión
+# de cada navegador. La lógica de qué preguntar la decide entrevistar().
+
+_SESION_ENTREVISTA = "entrevista_guiada"
+
+
+def entrevista(request):
+    """Entrevista guiada: una pregunta de sí o no a la vez, hasta clasificar al paciente."""
+    errores = []
+    datos = {"sintomas": [], "edad": "", "preferente": False}
+    estado = request.session.get(_SESION_ENTREVISTA)
+
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion == "iniciar":
+            sintomas = [s for s in request.POST.getlist("sintomas") if s in SINTOMAS_ETIQUETAS]
+            edad_txt = request.POST.get("edad", "").strip()
+            datos = {"sintomas": sintomas, "edad": edad_txt,
+                     "preferente": request.POST.get("preferente") == "on"}
+            if edad_txt and not (edad_txt.isdigit() and int(edad_txt) <= 120):
+                errores.append("La edad debe ser un número entero entre 0 y 120.")
+            if not sintomas:
+                errores.append("Marca al menos un motivo de consulta.")
+            if not errores:
+                request.session[_SESION_ENTREVISTA] = {
+                    "respuestas": {s: True for s in sintomas},
+                    "preguntadas": [],
+                    "motivo": sintomas,
+                    "edad": int(edad_txt) if edad_txt else None,
+                    "preferente": datos["preferente"],
+                }
+                return redirect("entrevista")
+        else:
+            if accion == "responder" and estado:
+                paso = entrevistar(estado["respuestas"], estado["edad"], estado["preferente"])
+                hecho = request.POST.get("hecho")
+                respuesta = request.POST.get("respuesta")
+                # Solo se acepta la respuesta a la pregunta que está pendiente.
+                if (not paso["terminada"] and paso["pregunta"]["hecho"] == hecho
+                        and respuesta in ("si", "no")):
+                    estado["respuestas"][hecho] = respuesta == "si"
+                    estado["preguntadas"].append(hecho)
+                    request.session[_SESION_ENTREVISTA] = estado
+            elif accion == "atras" and estado and estado["preguntadas"]:
+                ultimo = estado["preguntadas"].pop()
+                estado["respuestas"].pop(ultimo, None)
+                request.session[_SESION_ENTREVISTA] = estado
+            elif accion == "reiniciar":
+                request.session.pop(_SESION_ENTREVISTA, None)
+            return redirect("entrevista")
+
+    contexto = {"fase": "inicio", "errores": errores, "datos": datos,
+                "grupos": sintomas_agrupados(datos["sintomas"])}
+    if estado and not errores:
+        paso = entrevistar(estado["respuestas"], estado["edad"], estado["preferente"])
+        contexto["respondidas"] = [
+            {"texto": texto_pregunta(h), "si": estado["respuestas"][h]}
+            for h in estado["preguntadas"]]
+        contexto["motivo"] = [SINTOMAS_ETIQUETAS.get(s, s) for s in estado["motivo"]]
+        if paso["terminada"]:
+            resultado = paso["resultado"]
+            resultado["sintomas_texto"] = [SINTOMAS_ETIQUETAS[h]
+                                           for h, v in estado["respuestas"].items()
+                                           if v and h in SINTOMAS_ETIQUETAS]
+            contexto.update(fase="resultado", resultado=resultado)
+        else:
+            contexto.update(fase="pregunta", pregunta=paso["pregunta"],
+                            numero=len(estado["preguntadas"]) + 1)
+    return render(request, "colas/entrevista.html", contexto)
+
+# ---------------------------------------------------------------------------
 # Gestión de la cola en vivo
 # ---------------------------------------------------------------------------
 # La lógica de la cola (orden, turnos, estados) vive en servicios.py.
@@ -170,8 +289,8 @@ def historial(request):
 
 NUM_CONSULTORIOS = 6
 
-# Especialidades que puede asignar el sistema experto (Pediatría la asigna el
-# ajuste por edad, no una regla). Odontología queda pendiente: ver CONTEXTO.md.
+# Especialidades que puede asignar el sistema experto, tomadas de las reglas
+# (incluye Odontología). Pediatría la asigna el ajuste por edad, no una regla.
 ESPECIALIDADES = sorted({r["especialidad"] for r in REGLAS} | {"Medicina General", "Pediatría"})
 
 _SESION_ULTIMO = "gestion_ultimo_registrado"
@@ -230,11 +349,16 @@ def _registrar(request):
             errores.append("La edad debe ser un número entero entre 0 y 120.")
     if not datos["sintomas"]:
         errores.append("Marca al menos un síntoma o motivo de consulta.")
+
+    contexto, errores_ctx, datos_ctx = _leer_contexto(request.POST)
+    datos.update(datos_ctx)
+    errores += errores_ctx
     if errores:
         return None, errores, datos
 
     paciente = registrar_paciente(datos["nombre"], edad, datos["sintomas"],
-                                  cedula=datos["cedula"], preferente=datos["preferente"])
+                                  cedula=datos["cedula"], preferente=datos["preferente"],
+                                  contexto=contexto)
     return paciente, [], datos
 
 
@@ -285,7 +409,7 @@ def _finalizar(request):
 
 def gestion(request):
     """Panel de la cola en vivo: registrar, ver la cola, llamar y finalizar."""
-    form_datos = {"sintomas": [], "preferente": False}
+    form_datos = {"sintomas": [], "preferente": False, "antecedentes": [], "dias_evolucion": ""}
     errores = []
 
     if request.method == "POST":
@@ -322,6 +446,7 @@ def gestion(request):
         "grupos": sintomas_agrupados(form_datos["sintomas"]),
         "form": form_datos,
         "errores": errores,
+        **_datos_contexto(form_datos),
         "ultimo": _resultado_de_paciente(ultimo) if ultimo else None,
         "cola": cola,
         "filtro": filtro,

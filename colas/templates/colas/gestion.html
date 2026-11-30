@@ -89,7 +89,8 @@
                         </div>
                     </div>
                 </div>
-
+                
+                {% include "colas/_contexto.html" %}
                 <p class="fw-semibold mb-1">Síntomas o motivo de consulta</p>
                 <p class="small text-secondary mb-2">La especialidad no se elige: la decide el sistema experto según los síntomas.</p>
                 {% include "colas/_sintomas.html" %}
@@ -266,7 +267,7 @@
 
     function formularioEnUso() {
         const registro = document.getElementById("form-registrar");
-        const hayDatos = ["nombre", "cedula", "edad"].some(function (id) {
+        const hayDatos = ["cedula", "edad", "dias_evolucion"].some(function (id) {
             return document.getElementById(id).value.trim() !== "";
         }) || registro.querySelector('input[type="checkbox"]:checked');
         const activo = document.activeElement;

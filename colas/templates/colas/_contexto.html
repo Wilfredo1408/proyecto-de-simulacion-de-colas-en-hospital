@@ -1,0 +1,27 @@
+{% comment %}
+Antecedentes y días con los síntomas (opcionales).
+Recibe: antecedentes (lista de clave, etiqueta, marcado), dias y contexto_abierto.
+{% endcomment %}
+<details class="mb-3" {% if contexto_abierto %}open{% endif %}>
+    <summary class="fw-semibold">Antecedentes y evolución <span class="text-secondary fw-normal">(opcional)</span></summary>
+    <div class="mt-2">
+        <p class="small text-secondary mb-2">Algunos casos cambian de urgencia según los antecedentes
+            del paciente o el tiempo que lleva con los síntomas.</p>
+        <div class="row g-2">
+            {% for clave, etiqueta, marcado in antecedentes %}
+            <div class="col-sm-6 col-md-4">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="antecedentes" value="{{ clave }}"
+                           id="a-{{ clave }}" {% if marcado %}checked{% endif %}>
+                    <label class="form-check-label" for="a-{{ clave }}">{{ etiqueta }}</label>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="mt-3" style="max-width:16rem">
+            <label for="dias_evolucion" class="form-label fw-semibold">Días con los síntomas</label>
+            <input type="number" id="dias_evolucion" name="dias_evolucion" min="0" max="365"
+                   class="form-control form-control-lg" value="{{ dias }}" placeholder="Días">
+        </div>
+    </div>
+</details>

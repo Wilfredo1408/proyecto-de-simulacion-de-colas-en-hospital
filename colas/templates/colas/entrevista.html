@@ -1,0 +1,109 @@
+{% extends "colas/base.html" %}
+{% block titulo %}Entrevista guiada{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+    <h1><i class="bi bi-chat-square-text me-2"></i>Entrevista guiada</h1>
+    <p>El sistema experto parte de una hipótesis y hace solo las
+       preguntas necesarias para confirmarla o descartarla. Responde sí o no.</p>
+</div>
+
+{% if fase == "inicio" %}
+<form method="post" class="card una-vez">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="iniciar">
+    <div class="card-header"><i class="bi bi-person-vcard me-1"></i>Datos del paciente y motivo de consulta</div>
+    <div class="card-body">
+        {% if errores %}
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        <div class="row g-3 align-items-end mb-3">
+            <div class="col-sm-4">
+                <label for="edad" class="form-label fw-semibold">Edad</label>
+                <input type="number" id="edad" name="edad" min="0" max="120" placeholder="Años"
+                       class="form-control form-control-lg" value="{{ datos.edad }}">
+            </div>
+            <div class="col-sm-8">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="preferente" name="preferente"
+                           {% if datos.preferente %}checked{% endif %}>
+                    <label class="form-check-label" for="preferente">
+                        Atención preferente <span class="text-secondary">(embarazo o discapacidad)</span></label>
+                </div>
+            </div>
+        </div>
+        <p class="fw-semibold mb-1">Motivo de consulta</p>
+        <p class="small text-secondary mb-2">Marca por qué viene el paciente. Con esto la entrevista hace menos preguntas.</p>
+        {% include "colas/_sintomas.html" %}
+    </div>
+    <div class="card-footer bg-white border-0 pb-3 px-3">
+        <button type="submit" class="btn btn-primary btn-lg">
+            <i class="bi bi-play-fill me-1"></i>Comenzar la entrevista</button>
+    </div>
+</form>
+
+{% elif fase == "pregunta" %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-question-circle me-1"></i>Pregunta {{ numero }}</div>
+            <div class="card-body text-center py-5">
+                <p class="fs-3 mb-4">{{ pregunta.texto }}</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <form method="post" class="una-vez">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="responder">
+                        <input type="hidden" name="hecho" value="{{ pregunta.hecho }}">
+                        <input type="hidden" name="respuesta" value="si">
+                        <button type="submit" class="btn btn-primary btn-lg px-5">Sí</button>
+                    </form>
+                    <form method="post" class="una-vez">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="responder">
+                        <input type="hidden" name="hecho" value="{{ pregunta.hecho }}">
+                        <input type="hidden" name="respuesta" value="no">
+                        <button type="submit" class="btn btn-outline-secondary btn-lg px-5">No</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card-footer bg-white d-flex justify-content-between">
+                {% if respondidas %}
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="atras">
+                    <button type="submit" class="btn btn-link"><i class="bi bi-arrow-left me-1"></i>Pregunta anterior</button>
+                </form>
+                {% else %}<span></span>{% endif %}
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="reiniciar">
+                    <button type="submit" class="btn btn-link text-secondary">Empezar de nuevo</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        {% include "colas/_respuestas_entrevista.html" %}
+    </div>
+</div>
+
+{% else %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        {% include "colas/_resultado_triaje.html" with r=resultado titulo="Resultado de la entrevista" mostrar_reglas=True %}
+    </div>
+    <div class="col-lg-6">
+        {% include "colas/_respuestas_entrevista.html" %}
+        <form method="post" class="mt-3">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="reiniciar">
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="bi bi-arrow-repeat me-1"></i>Nueva entrevista</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% include "colas/glosario.html" %}
+{% endblock %}

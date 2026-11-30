@@ -9,4 +9,5 @@ urlpatterns = [
     path("historial/", views.historial, name="historial"),
     path("gestion/", views.gestion, name="gestion"),
     path("vendor/plotly.min.js", views.plotly_js, name="plotly_js"),
+    path("entrevista/", views.entrevista, name="entrevista"),
 ]
