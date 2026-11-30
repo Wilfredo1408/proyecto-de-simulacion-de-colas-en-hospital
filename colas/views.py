@@ -18,7 +18,8 @@ from .servicios import (atender_siguiente, cola_de_espera, finalizar_atencion,
                         resumen_cola)
 from .simulacion import ejecutar_simulacion
 from .sistema_experto import (ANTECEDENTES_ETIQUETAS, DIAS_EVOLUCION_PROLONGADA, ORDEN_PRIORIDAD,
-                              REGLAS, SINTOMAS_ETIQUETAS, clasificar)
+                              REGLAS, SINTOMAS_ETIQUETAS, clasificar, entrevistar,
+                              texto_pregunta)
 
 GRUPOS_SINTOMAS = [
     ("rojo", "Signos de alarma"),
@@ -409,3 +410,82 @@ def gestion(request):
         # Una página que es respuesta a un POST no se recarga sola (reenviaría el formulario).
         "auto_actualizar": request.method == "GET",
     })
+
+
+# ---------------------------------------------------------------------------
+# Entrevista guiada (encadenamiento hacia atrás)
+# ---------------------------------------------------------------------------
+# entrevistar() no guarda estado: la sesión guarda las respuestas y en cada
+# paso se le entregan todas para obtener la siguiente pregunta o el resultado.
+
+_SESION_ENTREVISTA = "entrevista"
+# Preguntas aproximadas que hace la entrevista, para la barra de avance.
+PREGUNTAS_ESTIMADAS_CON_MOTIVO = 12
+PREGUNTAS_ESTIMADAS_SIN_MOTIVO = 30
+
+
+def _avance(respondidas, con_motivo, terminada):
+    if terminada:
+        return 100
+    total = PREGUNTAS_ESTIMADAS_CON_MOTIVO if con_motivo else PREGUNTAS_ESTIMADAS_SIN_MOTIVO
+    return min(95, round(100 * respondidas / total))
+
+
+def _resultado_entrevista(resultado, respuestas):
+    """Agrega a la decisión los textos que muestra la tarjeta del triaje."""
+    confirmados = [h for h, v in respuestas.items() if v]
+    resultado["sintomas_texto"] = [SINTOMAS_ETIQUETAS[h] for h in confirmados
+                                   if h in SINTOMAS_ETIQUETAS]
+    contexto = [ANTECEDENTES_ETIQUETAS[h] for h in confirmados if h in ANTECEDENTES_ETIQUETAS]
+    if respuestas.get("evolucion_mas_3_dias"):
+        contexto.append("Síntomas de varios días")
+    resultado["contexto_texto"] = contexto
+    return resultado
+
+
+def entrevista(request):
+    """Entrevista guiada: una pregunta de sí o no a la vez hasta decidir la urgencia."""
+    estado = request.session.get(_SESION_ENTREVISTA)
+
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion == "iniciar":
+            motivo = request.POST.get("motivo", "")
+            edad_txt = request.POST.get("edad", "").strip()
+            if edad_txt and not (edad_txt.isdigit() and int(edad_txt) <= 120):
+                messages.error(request, "La edad debe ser un número entero entre 0 y 120.")
+                return redirect("entrevista")
+            request.session[_SESION_ENTREVISTA] = {
+                "motivo": motivo if motivo in SINTOMAS_ETIQUETAS else "",
+                "edad": int(edad_txt) if edad_txt else None,
+                "preferente": request.POST.get("preferente") == "on",
+                "respuestas": [],  # [[hecho, True/False], ...] en el orden en que se respondió
+            }
+        elif accion == "responder" and estado:
+            respuestas = {estado["motivo"]: True} if estado["motivo"] else {}
+            respuestas.update(dict(estado["respuestas"]))
+            paso = entrevistar(respuestas, estado["edad"], estado["preferente"])
+            hecho = request.POST.get("hecho")
+            # Solo se acepta la respuesta a la pregunta actual (evita dobles envíos).
+            if not paso["terminada"] and hecho == paso["pregunta"]["hecho"]:
+                estado["respuestas"].append([hecho, request.POST.get("valor") == "si"])
+                request.session[_SESION_ENTREVISTA] = estado
+        elif accion == "reiniciar":
+            request.session.pop(_SESION_ENTREVISTA, None)
+        return redirect("entrevista")
+
+    contexto = {"grupos": sintomas_agrupados(), "estado": estado}
+    if estado:
+        respuestas = {estado["motivo"]: True} if estado["motivo"] else {}
+        respuestas.update(dict(estado["respuestas"]))
+        paso = entrevistar(respuestas, estado["edad"], estado["preferente"])
+        contexto.update({
+            "paso": paso,
+            "numero": len(estado["respuestas"]) + 1,
+            "avance": _avance(len(estado["respuestas"]), bool(estado["motivo"]), paso["terminada"]),
+            "motivo_texto": SINTOMAS_ETIQUETAS.get(estado["motivo"], ""),
+            "historial": [{"texto": texto_pregunta(h), "valor": v} for h, v in estado["respuestas"]],
+        })
+        if paso["terminada"]:
+            contexto["resultado"] = _resultado_entrevista(paso["resultado"], respuestas)
+    return render(request, "colas/entrevista.html", contexto)

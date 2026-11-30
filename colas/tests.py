@@ -730,3 +730,53 @@ class GestionContextoTests(TestCase):
         self.assertEqual(Paciente.objects.count(), 0)
         self.assertContains(r, "Los días con síntomas deben ser")
         self.assertRegex(r.content.decode(), r'value="hipertension"\s+id="a-hipertension"\s+checked')
+
+
+class EntrevistaPaginaTests(TestCase):
+    URL = "/entrevista/"
+
+    def iniciar(self, motivo="resfrio", edad="30", **extra):
+        return self.client.post(self.URL, {"accion": "iniciar", "motivo": motivo,
+                                           "edad": edad, **extra}, follow=True)
+
+    def responder(self, r, valor="no"):
+        hecho = r.context["paso"]["pregunta"]["hecho"]
+        return self.client.post(self.URL, {"accion": "responder", "hecho": hecho,
+                                           "valor": valor}, follow=True)
+
+    def test_pagina_inicial(self):
+        r = self.client.get(self.URL)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Empezar entrevista")
+        self.assertContains(r, '<option value="resfrio">')
+
+    def test_iniciar_muestra_la_primera_pregunta(self):
+        r = self.iniciar()
+        self.assertFalse(r.context["paso"]["terminada"])
+        self.assertContains(r, r.context["paso"]["pregunta"]["texto"])
+        self.assertContains(r, "Pregunta 1")
+
+    def test_responder_avanza(self):
+        r = self.iniciar()
+        primera = r.context["paso"]["pregunta"]["hecho"]
+        r = self.responder(r)
+        self.assertEqual(r.context["numero"], 2)
+        self.assertNotEqual(r.context["paso"]["pregunta"]["hecho"], primera)
+        self.assertGreater(r.context["avance"], 0)
+
+    def test_respuesta_a_pregunta_vieja_se_ignora(self):
+        self.iniciar()
+        r = self.client.post(self.URL, {"accion": "responder", "hecho": "no_existe",
+                                        "valor": "si"}, follow=True)
+        self.assertEqual(r.context["numero"], 1)
+
+    def test_reiniciar_vuelve_al_inicio(self):
+        self.iniciar()
+        r = self.client.post(self.URL, {"accion": "reiniciar"}, follow=True)
+        self.assertIsNone(r.context["estado"])
+        self.assertContains(r, "Empezar entrevista")
+
+    def test_edad_invalida_no_inicia(self):
+        r = self.iniciar(edad="200")
+        self.assertIsNone(r.context["estado"])
+        self.assertContains(r, "La edad debe ser")
