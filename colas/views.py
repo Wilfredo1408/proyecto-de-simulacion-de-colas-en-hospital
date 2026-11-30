@@ -32,10 +32,15 @@ def sintomas_agrupados(marcados=()):
 
     Un síntoma va al grupo de la regla que lo exige por sí solo; si solo aparece
     en combinaciones (por ejemplo, rigidez de cuello), al de la más urgente.
+
+    Se ignoran las reglas con contexto (clave "ctx"): repiten síntomas que ya
+    existen y su prioridad depende de los antecedentes, no del síntoma.
     """
+    reglas = [r for r in REGLAS if not r.get("ctx")]
+
     def nivel(sintoma):
-        solas = [r["prioridad"] for r in REGLAS if r["si"] == {sintoma}]
-        todas = solas or [r["prioridad"] for r in REGLAS if sintoma in r["si"]]
+        solas = [r["prioridad"] for r in reglas if r["si"] == {sintoma}]
+        todas = solas or [r["prioridad"] for r in reglas if sintoma in r["si"]]
         return max(todas, key=ORDEN_PRIORIDAD.get)
 
     marcados = set(marcados)

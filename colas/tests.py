@@ -242,6 +242,15 @@ class TriajeInterfazTests(TestCase):
         rojo = next(g for g in sintomas_agrupados() if g["prioridad"] == "rojo")
         self.assertIn("rigidez_cuello", [c for c, _, _ in rojo["sintomas"]])
 
+    def test_reglas_con_contexto_no_cambian_la_columna(self):
+        from .views import sintomas_agrupados
+        grupo = {c: g["prioridad"] for g in sintomas_agrupados() for c, _, _ in g["sintomas"]}
+        for sintoma in ["dolor_abdominal_intenso", "dolor_cabeza_intenso",
+                        "fiebre_alta", "vomitos_persistentes"]:
+            self.assertEqual(grupo[sintoma], "amarillo", sintoma)
+        for sintoma in ["resfrio", "dolor_garganta", "dolor_leve"]:
+            self.assertEqual(grupo[sintoma], "verde", sintoma)
+
     def test_triaje_conserva_lo_marcado(self):
         r = self.client.post("/triaje/", {"sintomas": ["resfrio"], "edad": "70"})
         self.assertRegex(r.content.decode(), r'value="resfrio"\s+id="s-resfrio"\s+checked')
