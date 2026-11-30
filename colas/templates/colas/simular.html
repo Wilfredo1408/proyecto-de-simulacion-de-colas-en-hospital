@@ -1,5 +1,5 @@
 {% extends "colas/base.html" %}
-{% load formato l10n %}
+{% load formato l10n %}{% tiempos_consulta as tc %}
 {% block titulo %}Simular un día{% endblock %}
 {% block extra_head %}
 {% if graficos %}<script src="{% url 'plotly_js' %}"></script>{% endif %}
@@ -161,7 +161,9 @@
                 {{ graficos.prioridad|safe }}
                 <p class="small text-secondary mb-0">
                     {% if valores.usar_triaje %}Con triaje, los casos rojos pasan primero y esperan menos.
-                    {% else %}Sin triaje se atiende por orden de llegada: todos esperan parecido.{% endif %}</p>
+                    {% else %}Sin triaje se atiende por orden de llegada: todos esperan parecido.{% endif %}
+                    La consulta dura según la urgencia: unos {{ tc.rojo }} min un caso rojo,
+                    {{ tc.amarillo }} uno amarillo y {{ tc.verde }} uno verde.</p>
             </div>
         </div>
     </div>

@@ -632,3 +632,23 @@ class TiempoConsultaPorCasoTests(TestCase):
         p = registrar_paciente("Ana", 50, ["dolor_cabeza_intenso"],
                                contexto={"antecedentes": ["hipertension"]})
         self.assertEqual(p.prioridad, "rojo")
+
+class TextosTiempoConsultaTests(TestCase):
+    def test_tiempos_consulta_salen_de_los_parametros(self):
+        from .parametros import PARAMETROS
+        from .templatetags.formato import tiempos_consulta
+        tc = tiempos_consulta()
+        for color, factor in FACTOR_CONSULTA.items():
+            self.assertEqual(tc[color], round(PARAMETROS["tiempo_consulta"] * factor))
+
+    def test_glosario_explica_el_tiempo_de_consulta(self):
+        from .templatetags.formato import tiempos_consulta
+        tc = tiempos_consulta()
+        r = self.client.get("/historial/")
+        self.assertContains(r, "Tiempo de consulta")
+        self.assertContains(r, f"unos {tc['rojo']} minutos para un caso rojo")
+
+    def test_simulacion_menciona_la_duracion_por_urgencia(self):
+        r = self.client.post("/", {"tasa_llegada": "7", "num_medicos": "2",
+                                   "num_ventanillas": "2", "replicas": "1"})
+        self.assertContains(r, "La consulta dura según la urgencia")

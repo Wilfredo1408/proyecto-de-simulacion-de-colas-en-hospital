@@ -1,5 +1,7 @@
 from django import template
 
+from ..parametros import FACTOR_CONSULTA, PARAMETROS
+
 register = template.Library()
 
 
@@ -58,3 +60,10 @@ def cambio_vs_base(valor):
     if valor < 0:
         return f"{_num(abs(valor))} % más espera"
     return "sin cambio"
+
+@register.simple_tag
+def tiempos_consulta():
+    """Duración promedio de la consulta según la urgencia, en minutos enteros,
+    calculada con parametros.py: {"rojo": 24, "amarillo": 18, "verde": 12}."""
+    return {color: round(PARAMETROS["tiempo_consulta"] * factor)
+            for color, factor in FACTOR_CONSULTA.items()}
