@@ -820,3 +820,21 @@ class EntrevistaRecorridoTests(TestCase):
     def test_si_a_todo_termina_en_rojo(self):
         r = self.recorrer("resfrio", "30", valor="si")
         self.assertEqual(r.context["resultado"]["prioridad"], "rojo")
+
+
+class ProduccionTests(TestCase):
+    """Con DEBUG apagado, como en el servidor."""
+
+    def test_paginas_y_plotly_funcionan_sin_debug(self):
+        from django.test import override_settings
+        with override_settings(DEBUG=False):
+            for url in ["/gestion/", "/triaje/", "/entrevista/", "/historial/"]:
+                self.assertEqual(self.client.get(url).status_code, 200, url)
+            r = self.client.get("/vendor/plotly.min.js")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r["Content-Type"], "application/javascript")
+
+    def test_dominio_de_pythonanywhere_permitido(self):
+        from django.conf import settings
+        self.assertIn(".pythonanywhere.com", settings.ALLOWED_HOSTS)
+        self.assertTrue(str(settings.STATIC_ROOT).endswith("staticfiles"))

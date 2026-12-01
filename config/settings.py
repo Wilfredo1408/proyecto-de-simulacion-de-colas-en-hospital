@@ -10,22 +10,40 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
+# Configuración local y de producción
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+#
+# En la computadora no hace falta configurar nada: se usa la clave de
+# desarrollo y DEBUG queda activado.
+# En el servidor (PythonAnywhere) se definen variables de entorno en el
+# archivo WSGI:
+#   DJANGO_SECRET_KEY  clave secreta propia del servidor (obligatoria)
+#   DJANGO_DEBUG       "0" o "1"; si hay DJANGO_SECRET_KEY, por defecto es "0"
+#   DJANGO_ALLOWED_HOSTS  dominios extra separados por comas (opcional)
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-d))h#()*ichw3^hp-qm7$wdys%j%^qhw3u_k_p)+7!&)7jri!5'
+_CLAVE_DESARROLLO = 'django-insecure-d))h#()*ichw3^hp-qm7$wdys%j%^qhw3u_k_p)+7!&)7jri!5'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', _CLAVE_DESARROLLO)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Con una clave de producción, DEBUG se apaga salvo que se pida lo contrario.
+DEBUG = os.environ.get('DJANGO_DEBUG', '0' if 'DJANGO_SECRET_KEY' in os.environ else '1') == '1'
 
-ALLOWED_HOSTS = []
+if not DEBUG and SECRET_KEY == _CLAVE_DESARROLLO:
+    raise ImproperlyConfigured('Con DEBUG apagado se debe definir DJANGO_SECRET_KEY.')
+
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', '.pythonanywhere.com']
+ALLOWED_HOSTS += [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+
+# PythonAnywhere atiende por HTTPS: se confía en los formularios enviados desde allí.
+CSRF_TRUSTED_ORIGINS = ['https://*.pythonanywhere.com']
 
 
 # Application definition
@@ -116,6 +134,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# Carpeta donde collectstatic reúne los archivos estáticos para el servidor
+# (en PythonAnywhere se publica en la pestaña Web, sección Static files).
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 # Email
